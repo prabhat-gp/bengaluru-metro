@@ -419,6 +419,10 @@ export const tripHtml = () => {
     wait = at0 - n.t,
     back = P.last(b.s.i, a.s.i, j.day),
     road = [a, b].filter((q) => q.fare),
+    fares = [
+      ...road.filter((q) => rs(q.fare)).map((q) => t(q.mode == 'bus' ? 'Bus {x}' : 'Auto {x}', { x: rs(q.fare) })),
+      ...(road.some((q) => !rs(q.fare)) ? [t('Bus fare extra')] : []), // the bus timetable has no price for some routes
+    ],
     soon = [
       [b, B],
       [a, A],
@@ -442,7 +446,7 @@ export const tripHtml = () => {
     .join('')}</div>
     ${r.direct.better && !r.closed ? `<p class="note">${t('The metro is a long way round for this trip. An auto all the way takes about {time} and costs ₹{n}.', { time: dur(r.direct.auto * 60), n: r.direct.fare })}</p>` : ''}${!r.closed && !st.when && !st.pick && wait > 2700 ? `<p class="note">${t('The next train leaves in {time}.', { time: dur(wait) })}</p>` : ''}
     ${stepsHtml()}
-    <p class="m n">${t('Metro ₹{n}', { n: j.fare })}${Math.round(j.card) < j.fare ? ', ' + t('or ₹{n} by card', { n: Math.round(j.card) }) : ''}${road.map((q) => `. ${t(q.mode == 'bus' ? 'Bus {x}' : 'Auto {x}', { x: rs(q.fare) })}`).join('')}.${road.length ? ' ' + t('Times on the road are averages for this hour.') : ''}</p>
+    <p class="m n">${t('Metro ₹{n}', { n: j.fare })}${Math.round(j.card) < j.fare ? ', ' + t('or ₹{n} by card', { n: Math.round(j.card) }) : ''}${fares.map((x) => `. ${x}`).join('')}.${road.length ? ' ' + t('Times on the road are averages for this hour.') : ''}</p>
     ${waysHtml()}
     ${soon ? soonHtml(soon) : ''}
     ${back ? `<p class="m n">${t('Last train back leaves {place} at {time}.', { place: esc(stn(b.s)), time: clk(back.dep) })}</p>` : ''}${

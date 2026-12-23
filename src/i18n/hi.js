@@ -240,6 +240,7 @@ export default {
     // the trip
     'My location': 'मेरी जगह',
     'Bus {x}': 'बस {x}',
+    'Bus fare extra': 'बस का किराया अलग',
     'about {time}': 'लगभग {time}',
     Platform: 'प्लेटफ़ॉर्म',
     'Then {time} to the platform.': 'फिर प्लेटफ़ॉर्म तक {time}।',
