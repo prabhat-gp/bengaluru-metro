@@ -357,23 +357,18 @@ const good = (w) => {
   if (k > 3) l.push(t('{n} min less walking', { n: k }));
   return l.slice(0, 2).join(', ');
 };
+// an auto for the whole trip: only when the metro is closed or doesn't cover the trip
 const autoRow = (d, title) =>
   `<div class="list"><div class="row wy no"><span><b>${title}</b><small>${t('No metro, {far}', { far: far(d.km * 1000) })}</small></span><span class="n"><b>${dur(d.auto * 60)}</b><small>₹${d.fare}</small></span></div></div>`;
 const waysHtml = () => {
-  const r = st.res,
-    d = r.direct,
-    m = r.ways[0],
-    quick = !r.closed && (d.better || d.auto < m.time * 0.85),
-    l = r.ways
-      .map((w, i) =>
-        i == st.way
-          ? ''
-          : `<button class="row wy" data-way="${i}"><span><b>${i ? wayName(w) : t('Best way: {x}', { x: wayName(w) })}</b><small>${i ? good(w) : t('Best mix of time, price, walking and changes')}</small></span><span class="n"><b>${dur(w.time * 60)}</b><small>₹${w.fare}</small></span></button>`,
-      )
-      .join('');
-  return l || quick
-    ? `<div id="others"><h3>${t('Other ways')}</h3><div class="list">${l}</div>${quick ? autoRow(d, t('Auto all the way')) : ''}</div>`
-    : '';
+  const l = st.res.ways
+    .map((w, i) =>
+      i == st.way
+        ? ''
+        : `<button class="row wy" data-way="${i}"><span><b>${i ? wayName(w) : t('Best way: {x}', { x: wayName(w) })}</b><small>${i ? good(w) : t('Best mix of time, price, walking and changes')}</small></span><span class="n"><b>${dur(w.time * 60)}</b><small>₹${w.fare}</small></span></button>`,
+    )
+    .join('');
+  return l ? `<div id="others"><h3>${t('Other ways')}</h3><div class="list">${l}</div></div>` : '';
 };
 
 const soonHtml = (q) => {
