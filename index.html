@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bengaluru metro in 3D</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Plan a trip on Bengaluru's metro, from door to door and with the right exit, and watch the trains move through a 3D city."
+    />
+    <meta name="theme-color" content="#dfe6e4" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Metro 3D" />
+    <link rel="stylesheet" href="/src/styles/app.css" />
+  </head>
+  <body>
+    <svg id="flat" aria-hidden="true" preserveAspectRatio="xMidYMid meet"></svg>
+    <canvas
+      id="view"
+      data-l="3D map of Bengaluru with metro trains. Drag to move, scroll to zoom, right-drag to turn. Arrow keys, plus, minus, Q and E also work."
+      aria-label="3D map of Bengaluru"
+    ></canvas>
+    <div id="labels" aria-hidden="true"></div>
+
+    <main id="panel" class="card" data-v="home">
+      <button id="grip" aria-label="Show more" aria-expanded="false"></button>
+      <nav id="tabs" aria-label="Sections">
+        <button data-tab="trip" aria-current="page"><span data-t="Plan a trip">Plan a trip</span></button>
+        <button data-tab="stations"><span data-t="Stations">Stations</span></button>
+        <button data-tab="future"><span data-t="Future lines">Future lines</span></button>
+      </nav>
+      <section id="ask" hidden></section>
+      <section id="plan">
+        <h2 id="title" data-t="Where to?">Where to?</h2>
+        <button id="bk" data-a="cancel" data-l="Back"></button>
+        <div class="od">
+          <div class="f">
+            <label for="from" data-t="From">From</label>
+            <input
+              id="from"
+              role="combobox"
+              aria-controls="out"
+              aria-expanded="false"
+              aria-autocomplete="list"
+              autocomplete="off"
+              spellcheck="false"
+              data-p="Station or place"
+            />
+            <button class="x" id="xfrom" data-l="Clear start" hidden></button>
+          </div>
+          <div class="f">
+            <label for="to" data-t="To">To</label>
+            <input
+              id="to"
+              role="combobox"
+              aria-controls="out"
+              aria-expanded="false"
+              aria-autocomplete="list"
+              autocomplete="off"
+              spellcheck="false"
+              data-p="Station or place"
+            />
+            <button class="x" id="xto" data-l="Clear destination" hidden></button>
+          </div>
+          <button id="swap" data-l="Swap start and destination"></button>
+        </div>
+        <div id="when"></div>
+      </section>
+      <section id="brief" hidden></section>
+      <section id="sum" aria-live="polite" hidden></section>
+      <div id="go" class="bs" hidden></div>
+      <div id="body"><section id="out"></section></div>
+    </main>
+
+    <section id="ride" class="card" aria-label="Ride" hidden></section>
+
+    <div id="top">
+      <button id="now" class="card pill" data-l="Back to now" hidden><span data-t="Now">Now</span></button>
+      <button id="time" class="card pill" aria-expanded="false" aria-controls="pop" data-h="Time and light in the city">
+        <span id="clock"></span>
+      </button>
+      <button id="lang" class="card pill" aria-controls="langs" data-l="Language"><b>A</b></button>
+    </div>
+    <div id="pop" class="card" hidden></div>
+    <div id="langs" class="card" hidden></div>
+
+    <button id="loc" class="card" data-l="Show where I am" aria-pressed="false" hidden></button>
+    <div id="ctl" class="card" hidden>
+      <button id="zin" data-l="Zoom in"></button>
+      <button id="zout" data-l="Zoom out"></button>
+      <button id="all" data-l="Show the whole trip or district"></button>
+    </div>
+    <button id="cmp" class="card" data-l="Compass: turn north up" hidden>
+      <i aria-hidden="true">N</i><i aria-hidden="true">E</i><i aria-hidden="true">S</i><i aria-hidden="true">W</i>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 4l3.200 8H8.800z" fill="#e5484d" />
+        <path d="M12 20l3.200-8H8.800z" fill="currentColor" opacity=".45" />
+      </svg>
+    </button>
+    <div id="load" class="card" role="status"><span data-t="Loading the 3D city…">Loading the 3D city…</span></div>
+    <div id="src">
+      <span>© OpenStreetMap contributors, Overture Maps, EOX. <button data-a="sources" data-t="Sources">Sources</button></span>
+      <button id="inf" data-a="sources" data-l="Sources">i</button>
+    </div>
+    <dialog id="about" aria-label="About"><div class="in"></div></dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

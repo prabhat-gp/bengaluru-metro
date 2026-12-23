@@ -1,0 +1,472 @@
+/* the map, the words on it, and the buttons that lie over it */
+#view,
+#flat,
+#labels {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#view {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.9s;
+  outline-offset: -4px;
+}
+#view:active {
+  cursor: grabbing;
+}
+.city #view {
+  opacity: 1;
+}
+body:not(.city) #view,
+#ft {
+  pointer-events: none;
+}
+#labels {
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.6s 0.5s;
+}
+.city #labels {
+  opacity: 1;
+}
+#flat {
+  left: 416px;
+  width: calc(100% - 430px);
+  overflow: visible;
+  transition: opacity 0.7s;
+}
+.city #flat {
+  opacity: 0;
+  pointer-events: none;
+}
+#flat [data-stn] {
+  cursor: pointer;
+}
+#flat .area {
+  fill: #f4f2ec;
+  stroke: #aab4ba;
+  stroke-linejoin: round;
+}
+#flat .dir {
+  fill: #4d5762;
+}
+#flat text {
+  font:
+    600 13px 'Anek Latin Variable',
+    'Anek Kannada Variable',
+    'Anek Devanagari Variable',
+    sans-serif;
+  fill: #1c2126;
+  paint-order: stroke;
+  stroke: #f4f2ec;
+  stroke-width: 3.5px;
+}
+/* names. By day dark letters with a light edge, at night the other way round */
+#labels {
+  --t: #141a24;
+  --h: #fffffff0;
+  --ta: #4b5363;
+  --tw: #1f648d;
+  --tg: #356b2b;
+  --ts: #7d4310;
+}
+#labels.night {
+  --t: #fff;
+  --h: #0b1020;
+  --ta: #c6cedb;
+  --tw: #9ccdee;
+  --tg: #b2d9a4;
+  --ts: #ffcb94;
+}
+.lb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font:
+    600 13px/17px 'Anek Latin Variable',
+    'Anek Kannada Variable',
+    'Anek Devanagari Variable',
+    sans-serif;
+  color: var(--t);
+  text-shadow:
+    0 0 2px var(--h),
+    0 0 2px var(--h),
+    0 0 3px var(--h),
+    0 0 5px var(--h);
+  will-change: transform;
+}
+@keyframes in {
+  from {
+    opacity: 0;
+  }
+}
+.lb,
+.tg {
+  animation: in 0.22s;
+}
+.lb.big {
+  font-weight: 700;
+  font-size: 14.5px;
+  line-height: 20px;
+}
+.lb.ar,
+.lb.dir {
+  font-size: 12px;
+  color: var(--ta);
+}
+.lb.dir {
+  font-weight: 700;
+}
+.lb.wa {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--tw);
+}
+.lb.gr {
+  font-size: 12px;
+  color: var(--tg);
+}
+.lb.si {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ts);
+}
+/* signs: exits, start, destination */
+.tg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #15181d;
+  color: #fff;
+  border-radius: 9px;
+  padding: 4px 5px 4px 11px;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 24px;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 1.5px #ffffffb0,
+    0 3px 12px #0008;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.tg::after {
+  content: '';
+  position: absolute;
+  left: calc(50% + var(--s, 0px)); /* stays over the place when the sign has to step aside */
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: inherit;
+  transform: rotate(45deg);
+  border-radius: 0 0 2px;
+}
+.tg.dn::after {
+  bottom: auto;
+  top: -5px;
+}
+.tg b {
+  min-width: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #fff;
+  color: #15181d;
+  text-align: center;
+  font-weight: 700;
+}
+.tg b svg {
+  display: block;
+  width: 16px;
+  height: 24px;
+  margin: auto;
+}
+.tg.t {
+  padding: 2px 9px;
+  font-size: 14px;
+  background: #fff;
+  color: #15181d;
+}
+.tg.s {
+  padding: 3px;
+  border-radius: 8px;
+}
+.tg.s b {
+  background: none;
+  color: #fff;
+  min-width: 22px;
+  line-height: 20px;
+}
+.tg.s b svg {
+  height: 20px;
+}
+.tg.on {
+  z-index: 1;
+}
+.tg.pin {
+  padding: 3px 11px 3px 6px;
+  background: #fff;
+  color: #15181d;
+  box-shadow: 0 3px 12px #0008;
+  cursor: default;
+}
+.tg.pin svg {
+  width: 19px;
+  height: 19px;
+  color: #e5484d;
+}
+/* the train of this trip */
+.tg.mine {
+  padding: 1px 9px;
+  font-size: 13.5px;
+  line-height: 21px;
+  margin: 24px 0 0 0;
+  translate: -50% 0;
+  box-shadow: 0 2px 8px #0006;
+  pointer-events: none;
+}
+.tg.mine::after {
+  bottom: auto;
+  top: -4px;
+}
+/* where the person is */
+.me {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.me i {
+  position: absolute;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: #2f7df62e;
+  border: 1px solid #2f7df673;
+}
+.me::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: #2f7df6;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 6px #0007;
+}
+/* top right: time and language */
+#top {
+  position: fixed;
+  right: 20px;
+  top: 20px;
+  display: flex;
+  gap: 8px;
+}
+.pill {
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
+  border-radius: 14px;
+  min-height: 46px;
+}
+#clock {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+}
+.pill:hover,
+#ctl button:hover,
+#loc:hover,
+#cmp:hover {
+  background: var(--soft);
+}
+#now {
+  gap: 7px;
+  padding: 10px 14px 10px 12px;
+  font-weight: 600;
+}
+#now svg.i {
+  width: 18px;
+  height: 18px;
+}
+#lang {
+  min-width: 46px;
+  justify-content: center;
+  padding: 10px;
+  font-size: 18px;
+  line-height: 1;
+}
+#pop,
+#langs {
+  position: fixed;
+  right: 20px;
+  top: 76px;
+  width: 316px;
+  padding: 18px;
+}
+#langs {
+  width: 190px;
+  padding: 8px;
+}
+#pop > * + * {
+  margin-top: 14px;
+}
+.pt {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.pt b {
+  font-size: 23px;
+}
+.ln2 {
+  display: block;
+  margin-top: 8px;
+}
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--btn);
+  margin: 6px 0 0;
+  height: 22px;
+}
+/* bottom right: zoom, where I am, compass */
+#ctl {
+  position: fixed;
+  right: 20px;
+  bottom: 44px;
+  display: grid;
+  overflow: hidden;
+  border-radius: 14px;
+}
+#ctl button {
+  width: 46px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+#ctl button + button {
+  border-top: 1px solid var(--line);
+}
+#ctl :focus-visible {
+  outline-offset: -3px;
+}
+#loc {
+  position: fixed;
+  right: 20px;
+  bottom: 188px;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+}
+#loc[aria-pressed='true'] {
+  color: var(--blue);
+}
+#loc.wait svg {
+  animation: turn 1.2s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+#cmp {
+  position: fixed;
+  right: 13px;
+  bottom: 246px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+}
+#cmp i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font:
+    600 12.5px/1 'Anek Latin Variable',
+    sans-serif;
+  color: var(--mute);
+  --k: 0deg;
+  --o: -20px;
+  transform: translate(-50%, -50%) rotate(calc(var(--h, 0rad) + var(--k))) translateY(var(--o))
+    rotate(calc(-1 * (var(--h, 0rad) + var(--k))));
+}
+#cmp i:first-child {
+  color: var(--ink);
+  font-weight: 700;
+}
+#cmp i:nth-child(2) {
+  --k: 90deg;
+}
+#cmp i:nth-child(3) {
+  --k: 180deg;
+}
+#cmp i:nth-child(4) {
+  --k: 270deg;
+}
+#cmp svg {
+  position: absolute;
+  inset: 18px;
+  width: 24px;
+  height: 24px;
+  transform: rotate(var(--h, 0rad));
+}
+#src {
+  position: fixed;
+  right: 20px;
+  bottom: 14px;
+  font-size: 12.5px;
+  color: #2a313b;
+  text-shadow:
+    0 0 3px #fff,
+    0 0 6px #fffc;
+}
+.dark #src {
+  color: #fff;
+  text-shadow:
+    0 0 3px #000,
+    0 0 6px #000a;
+}
+#inf {
+  display: none;
+}
+#src span button {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#load {
+  position: fixed;
+  left: calc(50% + 205px); /* the middle of what the panel leaves free */
+  bottom: 44px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 14px;
+  transition: opacity 0.5s;
+}
+#load.x,
+.city #load {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-height: 620px) and (min-width: 761px) {
+  #ctl {
+    bottom: 36px;
+  }
+  #loc {
+    bottom: 180px;
+  }
+  #cmp {
+    bottom: 236px;
+  }
+}

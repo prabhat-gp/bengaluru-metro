@@ -1,0 +1,23 @@
+{
+ "source": "BMRCL's own timetable pictures on https://www.bmrc.co.in/metro-timings/, read on 22 Dec 2026. Pink Line: BMRCL press note of 13 Nov 2026 (Deccan Herald)",
+ "why": "The timetable file leaves out the last train of a line when the gap between trains does not divide evenly, for example a train every 15 min from 22:01 to 22:45. build_net.py puts it back, tests/planner.mjs checks it",
+ "columns": ["kind of day", "line", "from", "to", "first train", "last train", "minutes between the last trains"],
+ "ends": [
+  ["weekday", "PURPLE", "WHTM", "CLGA", "05:00", "22:45", 15], ["weekday", "PURPLE", "CLGA", "WHTM", "05:00", "23:05", 10],
+  ["weekday", "GREEN", "BIET", "APTS", "05:00", "22:57", 15], ["weekday", "GREEN", "APTS", "BIET", "05:00", "23:05", 12.5],
+  ["weekday", "YELLOW", "RVR", "BMSD", "06:00", "23:55", 25], ["weekday", "YELLOW", "BMSD", "RVR", "06:00", "22:42", 12],
+  ["weekday", "PINK", "GTGR", "SGRC", "06:00", "22:50", 10], ["weekday", "PINK", "SGRC", "GTGR", "06:00", "22:54", 10],
+  ["monday", "PURPLE", "WHTM", "CLGA", "04:15", "22:45", 15], ["monday", "PURPLE", "CLGA", "WHTM", "04:15", "23:05", 10],
+  ["monday", "GREEN", "BIET", "APTS", "04:15", "22:57", 15], ["monday", "GREEN", "APTS", "BIET", "04:15", "23:05", 12.5],
+  ["monday", "YELLOW", "RVR", "BMSD", "05:05", "23:55", 25], ["monday", "YELLOW", "BMSD", "RVR", "05:05", "22:42", 12],
+  ["monday", "PINK", "GTGR", "SGRC", "04:55", "22:50", 10], ["monday", "PINK", "SGRC", "GTGR", "05:00", "22:54", 10],
+  ["holiday", "PURPLE", "WHTM", "CLGA", "05:00", "22:45", 15], ["holiday", "PURPLE", "CLGA", "WHTM", "05:00", "23:05", 10],
+  ["holiday", "GREEN", "BIET", "APTS", "05:00", "23:00", 15], ["holiday", "GREEN", "APTS", "BIET", "05:00", "23:05", 12.5],
+  ["holiday", "YELLOW", "RVR", "BMSD", "06:00", "23:55", 25], ["holiday", "YELLOW", "BMSD", "RVR", "06:00", "22:42", 11],
+  ["holiday", "PINK", "GTGR", "SGRC", "06:00", "22:50", 10], ["holiday", "PINK", "SGRC", "GTGR", "06:00", "22:54", 10],
+  ["sunday", "PURPLE", "WHTM", "CLGA", "07:00", "22:45", 14], ["sunday", "PURPLE", "CLGA", "WHTM", "07:00", "23:05", 10],
+  ["sunday", "GREEN", "BIET", "APTS", "07:00", "23:00", 15], ["sunday", "GREEN", "APTS", "BIET", "07:00", "23:05", 12],
+  ["sunday", "YELLOW", "RVR", "BMSD", "07:00", "23:55", 25], ["sunday", "YELLOW", "BMSD", "RVR", "07:00", "22:42", 10],
+  ["sunday", "PINK", "GTGR", "SGRC", "07:00", "22:50", 10], ["sunday", "PINK", "SGRC", "GTGR", "07:00", "22:54", 10]
+ ]
+}

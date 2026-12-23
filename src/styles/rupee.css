@@ -1,0 +1,10 @@
+/* The rupee sign from the Kannada file of the same typeface, which is loaded anyway: saves a file of 36 kB with only that sign in use.
+   Has to come after the typeface itself. */
+@font-face {
+  font-family: 'Anek Latin Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url('@fontsource-variable/anek-kannada/files/anek-kannada-kannada-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+20B9;
+}

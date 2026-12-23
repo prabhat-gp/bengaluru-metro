@@ -1,0 +1,219 @@
+/* the ride: one bar at the bottom */
+#ride {
+  position: fixed;
+  left: 50%;
+  bottom: 40px; /* the credits of the map stay in sight below it */
+  transform: translateX(-50%);
+  width: min(880px, calc(100vw - 190px));
+  padding: 16px 20px 12px;
+}
+.rt {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.ri {
+  flex: 1;
+}
+.ri h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 1px 0 2px;
+}
+.ri p {
+  color: var(--mute);
+  line-height: 1.35;
+}
+.ri p b {
+  color: var(--ink);
+}
+.ri p .eb {
+  min-width: 24px;
+  height: 24px;
+  font-size: 15px;
+  margin: 0 2px;
+  vertical-align: -4px;
+}
+.ri p .cx {
+  background: var(--ink);
+  color: var(--bg);
+  margin: 0 5px 0 7px;
+}
+.ri p .cx b {
+  background: var(--bg);
+  color: var(--ink);
+}
+.gt {
+  display: inline-block;
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 7px;
+  padding: 1px 9px;
+  font-weight: 600;
+}
+.rc {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.rc .btn {
+  padding-inline: 20px;
+  white-space: nowrap;
+}
+.rb {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: var(--soft);
+  font-weight: 600;
+  text-align: center;
+}
+.rb:hover {
+  background: var(--line);
+}
+.rb:first-child {
+  background: var(--btn);
+  color: var(--bink);
+}
+.rb:last-child {
+  background: none;
+}
+.rb:last-child:hover {
+  background: var(--soft);
+}
+.rp {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex: none;
+}
+.rp .px {
+  width: 236px;
+}
+.rp .rc {
+  flex-direction: column-reverse;
+}
+.rx {
+  max-height: 34vh;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.rx .xl {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-items: start;
+  margin: 0 -10px;
+}
+/* the stops as dots on a line. Mixed colours need Safari 16.2, plain ones do before that */
+.rl {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 18px;
+  padding: 0 7px 24px;
+}
+.rw {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-block: -12px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--mute);
+  flex: none;
+}
+.rw svg.i {
+  width: 18px;
+  height: 18px;
+}
+.rw.on {
+  background: var(--ink);
+  color: var(--bg);
+}
+.rg {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  min-width: 60px;
+}
+.rg > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--c);
+}
+.dt {
+  position: absolute;
+  top: 50%;
+  width: 22px;
+  height: 26px;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+}
+.dt::before {
+  content: '';
+  /* smaller when many stops share a narrow bar */
+  --d: clamp(4px, (min(100vw, 880px) - 110px) / var(--n) - 4px, 10px);
+  width: var(--d);
+  height: var(--d);
+  border-radius: 50%;
+  background: var(--bg);
+  border: calc(var(--d) / 4) solid var(--c);
+}
+.dt.ok::before {
+  background: var(--c);
+  border-color: var(--c);
+}
+.dt.big::before {
+  width: 15px;
+  height: 15px;
+  border-width: 3.5px;
+  border-color: var(--ink);
+}
+.dt.big.ok::before {
+  background: var(--bg);
+}
+.dt:hover::before {
+  scale: 1.25;
+}
+.nm {
+  position: absolute;
+  top: 15px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--mute);
+}
+.nm.a {
+  left: -6px;
+}
+.nm.z {
+  right: -6px;
+}
+.nm.c {
+  right: -4px;
+  translate: 50% 0;
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  .rg {
+    background: color-mix(in srgb, var(--c) 30%, var(--soft));
+  }
+  .dt:not(.big, .ok)::before {
+    border-color: color-mix(in srgb, var(--c) 60%, var(--mute));
+  }
+}
+@media (max-width: 1000px) {
+  .rp .px {
+    width: 200px;
+  }
+}
+/* the exit may be shut */
+#ride .gn {
+  margin: 5px 0 0;
+  color: var(--ink);
+}

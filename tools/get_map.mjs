@@ -1,0 +1,25 @@
+// Parks, forests, lakes, campuses, runways and place names for the drawn map: OpenStreetMap, read from OpenFreeMap map tiles -> map_shapes.json
+// How to run it, in an empty folder:
+//   copy this file there, then:  npm i @mapbox/vector-tile pbf  &&  node get_map.mjs
+// Shapes are kept in the metres of the app: x to the east, z to the south of 12.9757 N, 77.5929 E. Tiles already in the folder are not fetched again.
+import fs from 'fs'; import { VectorTile } from '@mapbox/vector-tile'; import * as Pbf from 'pbf';
+const Reader = Pbf.PbfReader || Pbf.default, tiles = (await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0];
+const Z = 12, n = 2 ** Z, X = lon => (lon + 180) / 360 * n, Y = lat => { const r = lat * Math.PI / 180; return (1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n };
+const [W, S, E, N] = [77.30, 12.62, 77.90, 13.30], want = []; for (let x = Math.floor(X(W)); x <= X(E); x++) for (let y = Math.floor(Y(N)); y <= Y(S); y++) want.push([x, y]);
+const queue = [...want]; let failed = 0;
+await Promise.all(Array.from({ length: 5 }, async () => { while (queue.length) { const [x, y] = queue.pop(), f = `${Z}_${x}_${y}.pbf`; if (fs.existsSync(f)) continue;
+  try { const r = await fetch(tiles.replace('{z}', Z).replace('{x}', x).replace('{y}', y)); if (!r.ok) throw 0; fs.writeFileSync(f, Buffer.from(await r.arrayBuffer())) } catch { failed++ } } }));
+if (failed) { console.log(failed, 'of', want.length, 'tiles failed: run it again'); process.exit(1) }
+const px = lon => (lon - 77.5929) * 108480, pz = lat => -(lat - 12.9757) * 110640;
+// fewer points: drop those that hardly change the outline (Douglas-Peucker)
+const thin = (p, e) => { if (p.length < 4) return p; const keep = new Uint8Array(p.length); keep[0] = keep[p.length - 1] = 1; const st = [[0, p.length - 1]]; while (st.length) { const [a, b] = st.pop(); let m = 0, k = -1; const dx = p[b][0] - p[a][0], dz = p[b][1] - p[a][1], l = Math.hypot(dx, dz); for (let i = a + 1; i < b; i++) { const d = l < 1 ? Math.hypot(p[i][0] - p[a][0], p[i][1] - p[a][1]) : Math.abs((p[i][0] - p[a][0]) * dz - (p[i][1] - p[a][1]) * dx) / l; if (d > m) { m = d; k = i } } if (m > e) { keep[k] = 1; st.push([a, k], [k, b]) } } return p.filter((_, i) => keep[i]) };
+const area = p => { let s = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) s += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return s / 2 };
+const KIND = (l, c, s) => l == 'water' ? (c == 'swimming_pool' ? null : 'water') : l == 'park' ? 'park' : l == 'landcover' ? { grass: 'grass', wood: 'wood', wetland: 'grass' }[c] : l == 'landuse' ? { cemetery: 'grass', stadium: 'grass', pitch: 'grass', zoo: 'park', university: 'campus', college: 'campus', military: 'campus', hospital: 'campus', residential: 'homes', suburb: 'homes', neighbourhood: 'homes', quarter: 'homes', industrial: 'work', commercial: 'work', retail: 'work' }[c] : l == 'aeroway' ? { aerodrome: 'field', apron: 'apron', runway: 'runway', taxiway: 'taxiway' }[c] : null;
+const shapes = [], lines = [], names = [], seen = new Set(), count = {};
+for (const [x, y] of want) { const f = `${Z}_${x}_${y}.pbf`, b = fs.readFileSync(f); if (!b.length) continue; const t = new VectorTile(new Reader(b));
+  for (const l of ['park', 'landcover', 'landuse', 'water', 'aeroway', 'waterway', 'place', 'water_name']) { const q = t.layers[l]; if (!q) continue; for (let i = 0; i < q.length; i++) { const e = q.feature(i), c = e.properties.class; count[l + ':' + c] = (count[l + ':' + c] || 0) + 1; const g = e.toGeoJSON(x, y, Z).geometry;
+    if (l == 'place' || l == 'water_name') { if (g.type != 'Point' || !e.properties.name) continue; const [lon, lat] = g.coordinates, k = e.properties.name + c; if (!seen.has(k)) { seen.add(k); names.push([e.properties['name:en'] || e.properties['name:latin'] || e.properties.name, c, e.properties.rank ?? 99, Math.round(px(lon)), Math.round(pz(lat)), e.properties['name:kn'] || '', e.properties['name:hi'] || '']) } continue }
+    const kind = KIND(l, c, e.properties.subclass);
+    if (g.type.includes('Line')) { if (l == 'waterway' && c == 'river' || kind == 'runway' || kind == 'taxiway') for (const p of g.type == 'LineString' ? [g.coordinates] : g.coordinates) lines.push([kind || 'river', thin(p.map(([a, b]) => [px(a), pz(b)]), 6).map(q => q.map(Math.round))]); continue }
+    if (!kind || !g.type.includes('Polygon')) continue; for (const poly of g.type == 'Polygon' ? [g.coordinates] : g.coordinates) { const r = thin(poly[0].map(([a, b]) => [px(a), pz(b)]), kind == 'homes' ? 14 : 7), a = Math.abs(area(r)); if (r.length > 3 && a > ({ homes: 60000, work: 40000, campus: 30000, water: 6000 }[kind] || 9000)) shapes.push([kind, r.map(q => q.map(Math.round)), Math.round(a)]) } } } }
+fs.writeFileSync('map_shapes.json', JSON.stringify({ shapes, lines, names })); const by = {}; for (const [k, r] of shapes) { by[k] = by[k] || [0, 0]; by[k][0]++; by[k][1] += r.length } console.log(want.length, 'tiles', by, lines.length, 'lines', names.length, 'names'); console.log(Object.entries(count).filter(([k]) => /landuse|landcover|park|aeroway|waterway/.test(k)).map(q => q.join(' ')).join('; '));
