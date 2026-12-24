@@ -64,18 +64,30 @@ Still open, best checked on the spot:
 
 Needed rarely. After a change to the city, run the last three commands of step 4 above.
 
-| Part            | How                                                                                                                                                 |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Drawn map       | `get_map.mjs` makes `map_shapes.json`, then `python tools/build_map.py map_shapes.json - public/data` and `python tools/build_names.py public/data` |
-| Places, signs   | `get_places.mjs` makes a new `pois.json` for `tools/data/`                                                                                          |
-| Buildings       | `overturemaps download --bbox=77.445,12.80,77.785,13.078 -f geoparquet --type=building -o WORK/ov/b.parquet`                                        |
-| Roads           | the same with `--type=segment -o WORK/ov/s.parquet`                                                                                                 |
-| Wide roads      | `overturemaps download --bbox=77.31,12.64,77.86,13.27 -f geoparquet --type=segment -o WORK/ov/wide.parquet`                                         |
-| Heights         | GHSL built-up height 2018, 100 m, tile R8_C26, unzipped into `WORK/ghsl/`                                                                           |
-| Green areas     | `get_satellite.mjs` in an empty folder TILES, then `python tools/build_ground.py TILES WORK`                                                        |
-| The city itself | `python tools/build_city.py WORK OUT` after `build_net.py`, about 3 minutes. `python tools/build_roads.py WORK OUT` renews only the wide main roads |
+The drawn map, and the names on it (TILES is an empty folder):
 
-How to run the `get_*.mjs` scripts is written at the top of each. Results of slow steps stay in WORK as `shapes.pkl`, `streets.pkl` and `buses.npz`: delete them after downloading new data.
+```bash
+npm install --no-save @mapbox/vector-tile@3 pbf@5
+node tools/get_map.mjs TILES
+python tools/build_map.py TILES public/data
+python tools/build_names.py public/data
+```
+
+Places and the signs of exits: `node tools/get_places.mjs WORK TILES` makes a new `pois.json` for `tools/data/`.
+
+Buildings, roads and trees need these downloads:
+
+| What        | How                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------ |
+| Buildings   | `overturemaps download --bbox=77.445,12.80,77.785,13.078 -f geoparquet --type=building -o WORK/ov/b.parquet` |
+| Roads       | the same with `--type=segment -o WORK/ov/s.parquet`                                                          |
+| Wide roads  | `overturemaps download --bbox=77.31,12.64,77.86,13.27 -f geoparquet --type=segment -o WORK/ov/wide.parquet`  |
+| Heights     | GHSL built-up height 2018, 100 m, tile R8_C26, unzipped into `WORK/ghsl/`                                    |
+| Green areas | `node tools/get_satellite.mjs TILES`, then `python tools/build_ground.py TILES WORK`                         |
+
+After `build_net.py`, `python tools/build_city.py WORK OUT` builds the city in about 3 minutes. `python tools/build_roads.py WORK OUT` renews only the wide main roads.
+
+Results of slow steps stay in WORK as `shapes.pkl`, `streets.pkl` and `buses.npz`: delete them after downloading new data. `land.webp`, the colours of the land far away, was made once from Sentinel-2 pictures.
 
 ## Sources and licences
 

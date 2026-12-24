@@ -1,113 +1,160 @@
-# Fills in the Kannada and Hindi names of areas in public/data/names.json. Run it after build_map.py:
-#   python3 tools/build_names.py public/data
-# 1. Names made of known words (data/words_kn_hi.txt): "Jayanagar 4th Block", "HMT Layout".
-# 2. Names the open map has in Kannada: kept when they sound like the English name, and written in Devanagari for Hindi.
-# The rest stays in English. Running it twice changes nothing.
-import json, os, re, sys
+"""Kannada and Hindi names of areas -> names.json.
 
-out = sys.argv[1]
-here = os.path.dirname(os.path.abspath(__file__))
-rows = json.load(open(out + '/names.json', encoding='utf-8'))
-W = {}
-for l in open(here + '/data/words_kn_hi.txt', encoding='utf-8'):
-    if l.strip() and l[0] != '#':
-        en, kn, hi = l.rstrip('\n').split('|')
-        W[en] = kn, hi
-LETTER = dict(
-    zip(
-        'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
-        zip(
-            'ಎ ಬಿ ಸಿ ಡಿ ಇ ಎಫ್ ಜಿ ಎಚ್ ಐ ಜೆ ಕೆ ಎಲ್ ಎಂ ಎನ್ ಒ ಪಿ ಕ್ಯೂ ಆರ್ ಎಸ್ ಟಿ ಯು ವಿ ಡಬ್ಲ್ಯೂ ಎಕ್ಸ್ ವೈ ಝೆಡ್'.split(),
-            'ए बी सी डी ई एफ जी एच आई जे के एल एम एन ओ पी क्यू आर एस टी यू वी डब्ल्यू एक्स वाई ज़ेड'.split(),
-        ),
-    )
-)
-NTH = ' पहला दूसरा तीसरा चौथा पाँचवाँ छठा सातवाँ आठवाँ नौवाँ'.split(' ')
+python tools/build_names.py OUT      after build_map.py. Running it again changes nothing
+
+Names made of known words are put together from data/words_kn_hi.txt: Jayanagar 4th Block, HMT Layout.
+Other names keep the Kannada of the open map if it sounds like the English name, and Hindi is written after that.
+The rest stays in English.
+"""
+
+import re
+
+from common import DATA, folders, read_json, write_json
+
+KANNADA_LETTERS = 'ಎ ಬಿ ಸಿ ಡಿ ಇ ಎಫ್ ಜಿ ಎಚ್ ಐ ಜೆ ಕೆ ಎಲ್ ಎಂ ಎನ್ ಒ ಪಿ ಕ್ಯೂ ಆರ್ ಎಸ್ ಟಿ ಯು ವಿ ಡಬ್ಲ್ಯೂ ಎಕ್ಸ್ ವೈ ಝೆಡ್'.split()
+HINDI_LETTERS = 'ए बी सी डी ई एफ जी एच आई जे के एल एम एन ओ पी क्यू आर एस टी यू वी डब्ल्यू एक्स वाई ज़ेड'.split()
+LETTERS = dict(zip('ABCDEFGHIJKLMNOPQRSTUVWXYZ', zip(KANNADA_LETTERS, HINDI_LETTERS, strict=True), strict=True))
+HINDI_ORDINALS = ['', 'पहला', 'दूसरा', 'तीसरा', 'चौथा', 'पाँचवाँ', 'छठा', 'सातवाँ', 'आठवाँ', 'नौवाँ']
+
+# Letters that sound alike share a sign, so that names in two scripts can be compared
+SOUNDS = {
+    'k': 'ಕಖಗಘ',
+    'c': 'ಚಛಜಝ',
+    't': 'ಟಠಡಢತಥದಧ',
+    'n': 'ಙಞಣನಮಂ',
+    'p': 'ಪಫಬಭ',
+    'r': 'ರ',
+    'l': 'ಲಳ',
+    'v': 'ವ',
+    's': 'ಶಷಸ',
+}
+SOUND_OF_KANNADA = {letter: sound for sound, letters in SOUNDS.items() for letter in letters}
+SOUND_OF_LATIN = {
+    'sh': 's',
+    'ch': 'c',
+    'z': 'c',
+    'j': 'c',
+    'q': 'k',
+    'g': 'k',
+    'd': 't',
+    'm': 'n',
+    'b': 'p',
+    'f': 'p',
+    'w': 'v',
+    'x': 'ks',
+}
+MOST_DIFFERENT = 0.34
+
+SHORT_VOWELS = {'ॆ': 'े', 'ॊ': 'ो', 'ऎ': 'ए', 'ऒ': 'ओ'}  # Hindi does not have them
+KANNADA_TO_HINDI = 0x380  # both scripts are laid out alike in Unicode
 
 
-def word(w):
-    if w.lower() in W:
-        return W[w.lower()]
-    if re.fullmatch(r'\d+[A-Z]?', w):
-        return w, w
-    m = re.fullmatch(r'(\d+)(st|nd|rd|th)', w)
-    if m:
-        n = int(m[1])
-        return f'{n}ನೇ', NTH[n] if n < 10 else f'{n}वाँ'
-    if re.fullmatch(r'([A-Z]\.?){1,7}', w):
-        return tuple(''.join(LETTER[c][i] + '.' for c in w if c != '.') for i in (0, 1))
+def read_words():
+    lines = (DATA / 'words_kn_hi.txt').read_text(encoding='utf-8').splitlines()
+    rows = [line.split('|') for line in lines if line.strip() and line[0] != '#']
+    return {english: (kannada, hindi) for english, kannada, hindi in rows}
 
 
-def by_words(name):
-    name = re.sub(r'\b([A-Z])\.? (?=[A-Z]\b)', r'\1', name)   # M C Layout -> MC Layout
-    l = [word(w) for w in name.split()]
-    return tuple(' '.join(p[i] for p in l) for i in (0, 1)) if all(l) else None
+def translate_word(word, words):
+    if word.lower() in words:
+        return words[word.lower()]
+    if re.fullmatch(r'\d+[A-Z]?', word):
+        return word, word
+    if ordinal := re.fullmatch(r'(\d+)(st|nd|rd|th)', word):
+        number = int(ordinal[1])
+        return f'{number}ನೇ', HINDI_ORDINALS[number] if number < 10 else f'{number}वाँ'
+    if re.fullmatch(r'([A-Z]\.?){1,7}', word):
+        letters = [LETTERS[c] for c in word if c != '.']
+        return tuple(''.join(f'{letter}.' for letter in script) for script in zip(*letters, strict=True))
+    return None
 
 
-# the sound of a name, roughly, to compare the two scripts
-SOUND = {'k': 'ಕಖಗಘ', 'c': 'ಚಛಜಝ', 't': 'ಟಠಡಢತಥದಧ', 'n': 'ಙಞಣನಮಂ', 'p': 'ಪಫಬಭ', 'r': 'ರ', 'l': 'ಲಳ', 'v': 'ವ', 's': 'ಶಷಸ'}
-KN = {c: k for k, v in SOUND.items() for c in v}
-LAT = [('sh', 's'), ('ch', 'c'), ('z', 'c'), ('j', 'c'), ('q', 'k'), ('g', 'k'), ('d', 't'), ('m', 'n'), ('b', 'p'), ('f', 'p'), ('w', 'v'), ('x', 'ks')]
+def translate(name, words):
+    """Kannada and Hindi, if every word is known."""
+    name = re.sub(r'\b([A-Z])\.? (?=[A-Z]\b)', r'\1', name)  # M C Layout -> MC Layout
+    translated = [translate_word(word, words) for word in name.split()]
+    if all(translated):
+        return [' '.join(script) for script in zip(*translated, strict=True)]
+    return None
 
 
-def sound(s):
-    if re.search('[ಀ-೿]', s):
-        r = ''.join(KN.get(c, '') for c in s)
+def sound_of(name):
+    if re.search('[ಀ-೿]', name):
+        sound = ''.join(SOUND_OF_KANNADA.get(c, '') for c in name)
     else:
-        r = s.lower()
-        for a, b in LAT:
-            r = r.replace(a, b)
-        r = re.sub('[^kctnprlvs]', '', r)
-    return re.sub(r'(.)\1+', r'\1', r)
+        sound = name.lower()
+        for letters, same in SOUND_OF_LATIN.items():
+            sound = sound.replace(letters, same)
+        sound = re.sub('[^kctnprlvs]', '', sound)
+    return re.sub(r'(.)\1+', r'\1', sound)
 
 
-def far(a, b):
-    p = list(range(len(b) + 1))
-    for i, x in enumerate(a, 1):
-        q = [i]
-        for j, y in enumerate(b, 1):
-            q.append(min(p[j] + 1, q[-1] + 1, p[j - 1] + (x != y)))
-        p = q
-    return p[-1] / max(len(a), len(b), 1)
+def difference(a, b):
+    """The share of letters to change to get from a to b."""
+    costs = list(range(len(b) + 1))
+    for i, letter in enumerate(a, 1):
+        row = [i]
+        for j, other in enumerate(b, 1):
+            row.append(min(costs[j] + 1, row[-1] + 1, costs[j - 1] + (letter != other)))
+        costs = row
+    return costs[-1] / max(len(a), len(b), 1)
 
 
-SHORT = {'ॆ': 'े', 'ॊ': 'ो', 'ऎ': 'ए', 'ऒ': 'ओ'}   # short e and o, which Hindi does not have
+def hindi_ending(word, english):
+    if word.endswith('ि'):
+        return word[:-1] + 'ी'
+    if word.endswith('्') or (word.endswith('ु') and english and english[-1] != 'u'):
+        return word[:-1]
+    if word.endswith('ं'):
+        return word[:-1] + 'म'
+    if re.search('[क-ह]$', word) and english.endswith('a') and not re.search('(नगर|अग्रहार|ग्रहार)$', word):
+        return word + 'ा'
+    return word
 
 
-def deva(kn, en):   # the two scripts are laid out alike: the same letter, 0x380 lower
-    s = ''.join(chr(ord(c) - 0x380) if 0xC80 <= ord(c) <= 0xCFF else c for c in kn)
-    s = s.translate(str.maketrans({**SHORT, 'ळ': 'ल', '\u200c': None, '\u200d': None}))
-    a, b = s.split(), en.split()
-    for i, w in enumerate(a):
-        e = b[i].lower() if len(a) == len(b) else (b[-1].lower() if i == len(a) - 1 else '')
-        if w.endswith('ि'):
-            w = w[:-1] + 'ी'   # Hindi writes a long i at the end
-        elif w.endswith('्') or (w.endswith('ु') and e and e[-1] != 'u'):
-            w = w[:-1]   # Hindi writes no silent end: Kaval, Jakkur
-        elif w.endswith('ं'):
-            w = w[:-1] + 'म'
-        elif re.search('[क-ह]$', w) and e.endswith('a') and not re.search('(नगर|अग्रहार|ग्रहार)$', w):
-            w += 'ा'
-        a[i] = w
-    return ' '.join(a)
+def to_hindi(kannada, english):
+    hindi = ''.join(chr(ord(c) - KANNADA_TO_HINDI) if 'ಀ' <= c <= '\u0cff' else c for c in kannada)
+    hindi = hindi.translate(str.maketrans({**SHORT_VOWELS, 'ळ': 'ल', '\u200c': None, '\u200d': None}))
+    words, english = hindi.split(), english.lower().split()
+    if len(words) != len(english):
+        english = [''] * (len(words) - 1) + english[-1:]
+    return ' '.join(map(hindi_ending, words, english))
 
 
-tidy = lambda s: re.sub(r'[\s.,;]+$', '', re.sub('[\u200b\u00ad]', '', s or '')).strip()
-odd = []
-for r in rows:
-    if r[6] != 'area':
-        continue
-    r[0] = tidy(r[0]).replace('\u200c', '')
-    made = by_words(r[0])
-    if made:
-        r[1], r[2] = made
-        continue
-    r[1], r[2] = tidy(r[1]), tidy(r[2]).translate(str.maketrans(SHORT))
-    if r[1] and far(sound(r[1]), sound(r[0])) > 0.34:
-        odd.append(f'{r[0]} = {r[1]}')
-        r[1] = ''
-    if r[1] and not r[2]:
-        r[2] = deva(r[1], r[0])
-json.dump(rows, open(out + '/names.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-print(len(rows), 'names,', sum(1 for r in rows if r[1]), 'in Kannada,', sum(1 for r in rows if r[2]), 'in Hindi')
-print('left out, does not sound like the English name:', ' | '.join(odd))
+def tidy(name):
+    name = re.sub('[\u200b\u00ad]', '', name or '')
+    return re.sub(r'[\s.,;]+$', '', name).strip()
+
+
+def main():
+    [out] = folders(__doc__, 1)
+    rows, words = read_json(out / 'names.json'), read_words()
+    left_out = []
+    for row in rows:
+        if row[6] != 'area':
+            continue
+        name = tidy(row[0]).replace('\u200c', '')
+        kannada, hindi = tidy(row[1]), tidy(row[2]).translate(str.maketrans(SHORT_VOWELS))
+        if translated := translate(name, words):
+            kannada, hindi = translated
+        else:
+            if kannada and difference(sound_of(kannada), sound_of(name)) > MOST_DIFFERENT:
+                left_out.append(f'{name} = {kannada}')
+                kannada = ''
+            if kannada and not hindi:
+                hindi = to_hindi(kannada, name)
+        row[:3] = name, kannada, hindi
+    write_json(out / 'names.json', rows)
+    print(
+        len(rows),
+        'names,',
+        sum(bool(row[1]) for row in rows),
+        'in Kannada,',
+        sum(bool(row[2]) for row in rows),
+        'in Hindi',
+    )
+    print('left out, sounds different:', ' | '.join(left_out))
+
+
+if __name__ == '__main__':
+    main()

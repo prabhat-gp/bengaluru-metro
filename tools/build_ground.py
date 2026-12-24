@@ -1,17 +1,27 @@
-"""Joins the satellite tiles from get_satellite.mjs into one picture. The page does not show it: build_city.py reads from it where it is green.
+"""Joins the satellite tiles from get_satellite.mjs into one picture, where build_city.py sees how green the city is.
 
-  python build_ground.py TILES WORK
-
-Writes WORK/sat.png.
+python tools/build_ground.py TILES WORK      writes WORK/sat.png
 """
-import json, sys
+
 from PIL import Image
 
-TILES, WORK = sys.argv[1:3]
-m = json.load(open(f'{TILES}/meta.json'))['city']; x0, x1, y0, y1 = int(m['a']), int(m['b']), int(m['c']), int(m['d'])
-sheet = Image.new('RGB', ((x1 - x0 + 1) * 256, (y1 - y0 + 1) * 256))
-for x in range(x0, x1 + 1):
-    for y in range(y0, y1 + 1):
-        sheet.paste(Image.open(f"{TILES}/{m['z']}_{x}_{y}.jpg").convert('RGB').resize((256, 256)), ((x - x0) * 256, (y - y0) * 256))
-crop = sheet.crop((int((m['a'] - x0) * 256), int((m['c'] - y0) * 256), int((m['b'] - x0) * 256), int((m['d'] - y0) * 256)))
-crop.save(f'{WORK}/sat.png'); print(crop.size)
+from common import folders, read_json
+
+SIZE = 256  # pixels of a tile
+
+tiles, work = folders(__doc__, 2)
+city = read_json(tiles / 'meta.json')
+columns = range(int(city['left']), int(city['right']) + 1)
+rows = range(int(city['top']), int(city['bottom']) + 1)
+
+sheet = Image.new('RGB', (len(columns) * SIZE, len(rows) * SIZE))
+for x in columns:
+    for y in rows:
+        tile = Image.open(tiles / f'{city["zoom"]}_{x}_{y}.jpg').convert('RGB').resize((SIZE, SIZE))
+        sheet.paste(tile, ((x - columns[0]) * SIZE, (y - rows[0]) * SIZE))
+
+left, right = (int((city[side] - columns[0]) * SIZE) for side in ('left', 'right'))
+top, bottom = (int((city[side] - rows[0]) * SIZE) for side in ('top', 'bottom'))
+picture = sheet.crop((left, top, right, bottom))
+picture.save(work / 'sat.png')
+print(picture.size)

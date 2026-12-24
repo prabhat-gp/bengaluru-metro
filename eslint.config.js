@@ -8,7 +8,7 @@ const TRAPS =
   'status stop top';
 
 export default [
-  { ignores: ['dist/', 'public/', 'tools/'] },
+  { ignores: ['dist/', 'public/', 'tools/data/'] },
   js.configs.recommended,
   {
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: globals.browser },
