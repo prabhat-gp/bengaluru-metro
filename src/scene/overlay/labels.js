@@ -2,13 +2,13 @@ import { clamp } from '../math.js';
 import { makeSigns, overlap } from './signs.js';
 
 const FONTS = {
-    st: '600 13px',
+    station: '600 15px',
     big: '700 14.5px',
-    ar: '600 12px',
-    wa: '600 12px',
-    gr: '600 12px',
-    si: '700 12px',
-    dir: '700 12px',
+    area: '600 12px',
+    water: '600 12px',
+    green: '600 12px',
+    sight: '700 12px',
+    direction: '700 12px',
   },
   FAMILIES = '"Anek Latin Variable","Anek Kannada Variable","Anek Devanagari Variable",sans-serif',
   WELL_KNOWN = ['MAGR', 'IDN', 'ETCT', 'BYPH', 'YPM', 'ITPL', 'BSNK', 'JYN'],
@@ -32,7 +32,7 @@ const FONTS = {
       [900, 9000],
     ],
   },
-  PLACE_CLASSES = { area: 'ar', water: 'wa', green: 'gr', sight: 'si', air: 'ar air' };
+  OWN_LOOK = ['water', 'green', 'sight']; // other places look like an area
 
 // Where a name can stand: right of its dot, left, above, below
 const BESIDE_DOT = [
@@ -59,7 +59,7 @@ export function makeLabels(world, labelBox) {
       yourTrain: () => 'Your train',
     };
 
-  const addName = (name) => names.push({ y: 0, className: 'st', ...name, side: 0, isShown: false, element: null });
+  const addName = (name) => names.push({ y: 0, className: 'station', ...name, side: 0, isShown: false, element: null });
   const addStation = (station) => {
     const { x, y, z } = platforms[station.i].reduce((a, b) => (a.y > b.y ? a : b)),
       isInterchange = station.lines.length > 1,
@@ -71,7 +71,7 @@ export function makeLabels(world, labelBox) {
       y: Math.max(y, 0) + 6,
       z,
       rank: isInterchange ? 4 : isEnd ? 3 : WELL_KNOWN.includes(station.id) ? 2 : 1,
-      className: isInterchange ? 'big' : 'st',
+      className: isInterchange ? 'big' : 'station',
     });
   };
   // just outside the edge of the district
@@ -85,7 +85,7 @@ export function makeLabels(world, labelBox) {
         ['West', Math.min(...xs) - 3400, MIDDLE.z],
       ];
     for (const [side, x, z] of places)
-      addName({ text: () => words.side(side), x, z, rank: 8, className: 'dir', isSide: true, isOnPlace: true });
+      addName({ text: () => words.side(side), x, z, rank: 8, className: 'direction', isSide: true, isOnPlace: true });
   };
   const addFutureStations = ({ st: stations }, futureLine) =>
     stations.forEach((station, i) => {
@@ -98,7 +98,6 @@ export function makeLabels(world, labelBox) {
         y: 14,
         z,
         rank: isEnd || name == 'Airport' ? 3 : 1,
-        className: 'st fut',
       });
     });
   const onlyLetters = (text) => text.toLowerCase().replace(/[^a-z]/g, '');
@@ -112,7 +111,7 @@ export function makeLabels(world, labelBox) {
       x,
       z,
       rank: 0.9 - size * 0.2 + (kind == 'area' ? 0 : 0.05),
-      className: PLACE_CLASSES[kind] ?? PLACE_CLASSES.air,
+      className: OWN_LOOK.includes(kind) ? kind : 'area',
       reach: (REACH[kind] ?? REACH.other)[size - 1],
       isOnPlace: true,
     });
@@ -120,7 +119,7 @@ export function makeLabels(world, labelBox) {
 
   const measure = (name) => {
     name.shownText = name.text();
-    pen.font = `${FONTS[name.className.split(' ')[0]]} ${FAMILIES}`;
+    pen.font = `${FONTS[name.className]} ${FAMILIES}`;
     name.width = pen.measureText(name.shownText).width + 4;
     name.height = name.className == 'big' ? 20 : 17;
     if (name.element) name.element.textContent = name.shownText;
@@ -208,7 +207,7 @@ export function makeLabels(world, labelBox) {
     const isVisible = Boolean(name.hasRoom && name.isOnScreen);
     if (isVisible && !name.element) {
       name.element = document.createElement('span');
-      name.element.className = 'lb ' + name.className;
+      name.element.className = 'map-label ' + name.className;
       name.element.textContent = name.shownText;
       labelBox.append(name.element);
     }

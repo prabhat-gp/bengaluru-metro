@@ -52,17 +52,17 @@ const editTrip = (whenOpen) => {
   setLevel('mid');
 };
 
-// buttons with data-a
+// buttons with data-action
 const ACTIONS = {
   back: goBack,
   sample: sampleTrip,
-  rush: showRushHour,
+  rushHour: showRushHour,
   ask: () => {
     state.activeField = 'to';
     showView('home');
     $('to').focus();
   },
-  askwhen: () => {
+  askWhen: () => {
     state.whenOpen = true;
     showView('home', true);
   },
@@ -83,25 +83,25 @@ const ACTIONS = {
     tick();
   },
   edit: () => editTrip(false),
-  editwhen: () => editTrip(true),
+  editWhen: () => editTrip(true),
   steps: () => raise('full'),
   exits: chooseTripExit,
-  fromhere: () => planFromStation('from'),
-  tohere: () => planFromStation('to'),
+  fromHere: () => planFromStation('from'),
+  toHere: () => planFromStation('to'),
 
   ride: startRide,
-  getin: boardFirstTrain,
+  getIn: boardFirstTrain,
   skip: skipStop,
   pause: togglePause,
   speed: nextSpeed,
-  endride: () => endRide(),
+  endRide: () => endRide(),
 
   about: showAbout,
   sources: () => {
     showAbout();
-    $('about').querySelector('.in').lastElementChild.scrollIntoView();
+    $('about').querySelector('.dialog-body').lastElementChild.scrollIntoView();
   },
-  closeabout: () => $('about').close(),
+  closeAbout: () => $('about').close(),
 };
 
 const pickDeparture = (index) => {
@@ -130,24 +130,24 @@ const lookAtFutureStation = (index) => {
 
 // what a button does, by its data attribute
 const BUTTONS = {
-  a: (name) => ACTIONS[name](),
+  action: (name) => ACTIONS[name](),
   tab: openTab,
-  ln: toggleLine,
-  i: (index) => chooseSuggestion(state.activeField || 'to', state.suggestions[+index]),
+  line: toggleLine,
+  suggestion: (index) => chooseSuggestion(state.activeField || 'to', state.suggestions[+index]),
   to: (id) => setEnd('to', stationEnd(planner.byId[id])),
-  stn: (index) => openStation(+index),
+  station: (index) => openStation(+index),
   step: (index) => toggleStep(+index),
   when: pickWhenMode,
   lang: (code) => {
     showLanguages(false);
     changeLanguage(code);
   },
-  dep: (index) => pickDeparture(+index),
+  departure: (index) => pickDeparture(+index),
   way: (index) => pickWay(+index),
-  y: (year) => openFutureLines(+year),
-  fut: (index) => openFutureLine(+index),
-  fst: (index) => lookAtFutureStation(+index),
-  go: (stop) => rideTo(...stop.split(',').map(Number)),
+  year: (year) => openFutureLines(+year),
+  future: (index) => openFutureLine(+index),
+  futureStation: (index) => lookAtFutureStation(+index),
+  stop: (stop) => rideTo(...stop.split(',').map(Number)),
   cab: (isOn) => {
     setDriverView(isOn == '1');
     if (state.view == 'train') showView('train');
@@ -155,15 +155,15 @@ const BUTTONS = {
   light: pickLight,
 };
 const onClick = ({ target }) => {
-  if (!target.closest('#pop,#time')) showTimePopup(false);
-  if (!target.closest('#langs,#lang')) showLanguages(false);
-  const stationOnMap = target.closest('#flat [data-stn]'),
-    exit = target.closest('[data-ex]'),
+  if (!target.closest('#time-popup,#time-button')) showTimePopup(false);
+  if (!target.closest('#language-popup,#language-button')) showLanguages(false);
+  const stationOnMap = target.closest('#flat-map [data-station]'),
+    exit = target.closest('[data-exit]'),
     button = target.closest('button');
-  if (stationOnMap) return openStation(+stationOnMap.dataset.stn);
-  if (exit) return pickExit(+exit.dataset.ex);
+  if (stationOnMap) return openStation(+stationOnMap.dataset.station);
+  if (exit) return pickExit(+exit.dataset.exit);
   if (!button) {
-    if (isPhone() && getLevel() == 'low' && target.closest('#sum')) raise('full');
+    if (isPhone() && getLevel() == 'low' && target.closest('#summary')) raise('full');
     return;
   }
   const name = Object.keys(BUTTONS).find((key) => key in button.dataset);
@@ -192,43 +192,44 @@ const turnNorth = () => {
 };
 
 const listenToMapButtons = () => {
-  $('time').onclick = () => showTimePopup($('pop').hidden);
-  $('now').onclick = ACTIONS.live;
-  $('lang').onclick = () => showLanguages($('langs').hidden);
-  $('zin').onclick = () => scene?.glide(0.55);
-  $('zout').onclick = () => scene?.glide(1.8);
-  $('loc').onclick = whereAmI;
-  $('cmp').onclick = turnNorth;
-  $('all').onclick = showAll;
-  $('pop').addEventListener('input', ({ target }) => {
-    if (target.id != 'pr') return;
+  $('time-button').onclick = () => showTimePopup($('time-popup').hidden);
+  $('back-to-now').onclick = ACTIONS.live;
+  $('language-button').onclick = () => showLanguages($('language-popup').hidden);
+  $('zoom-in').onclick = () => scene?.glide(0.55);
+  $('zoom-out').onclick = () => scene?.glide(1.8);
+  $('locate').onclick = whereAmI;
+  $('compass').onclick = turnNorth;
+  $('show-all').onclick = showAll;
+  $('time-popup').addEventListener('input', ({ target }) => {
+    if (target.id != 'time-slider') return;
     const seconds = +target.value * 60;
-    $('pn').textContent = clock(seconds);
-    $('plive').hidden = false;
+    $('time-shown').textContent = clock(seconds);
+    $('time-live').hidden = false;
     setWhen(state.when?.by ? 'by' : 'at', +target.dataset.day, seconds);
     tick();
   });
 };
 const listenToFields = () => {
-  const page = $('out'),
+  const page = $('page'),
     when = $('when');
   page.addEventListener('input', ({ target }) => {
-    if (target.id != 'q') return;
+    if (target.id != 'station-search') return;
     state.query = target.value;
-    morph($('sl'), stationRows(state.query));
+    morph($('station-list'), stationRows(state.query));
     layout();
   });
   page.addEventListener('focusin', ({ target }) => {
-    if (target.id == 'q' && isPhone()) setLevel('full');
+    if (target.id == 'station-search' && isPhone()) setLevel('full');
   });
   page.addEventListener('keydown', ({ target, key }) => {
-    if (target.id == 'q' && key == 'Enter' && state.query.trim()) $('sl').querySelector('[data-stn]')?.click();
+    if (target.id == 'station-search' && key == 'Enter' && state.query.trim())
+      $('station-list').querySelector('[data-station]')?.click();
   });
   when.addEventListener('change', ({ target }) => {
-    if (target.id == 'wd' || target.id == 'wt') readWhenFields();
+    if (target.id == 'when-day' || target.id == 'when-time') readWhenFields();
   });
   when.addEventListener('focusout', ({ target }) => {
-    if (target.id == 'wt' && !target.value) setTimeout(() => showView(state.view)); // left empty: the old time comes back
+    if (target.id == 'when-time' && !target.value) setTimeout(() => showView(state.view)); // left empty: the old time comes back
   });
 };
 const stopTyping = ({ target }) => {
@@ -239,8 +240,8 @@ const stopTyping = ({ target }) => {
 };
 const onEscape = ({ key }) => {
   if (key != 'Escape' || $('about').open) return;
-  if (!$('pop').hidden) showTimePopup(false);
-  else if (!$('langs').hidden) showLanguages(false);
+  if (!$('time-popup').hidden) showTimePopup(false);
+  else if (!$('language-popup').hidden) showLanguages(false);
   else if (state.view != 'home') goBack();
 };
 
@@ -264,11 +265,20 @@ const onNewAddress = () => {
   openFromAddress();
 };
 
-const BUTTON_ICONS = { zin: 'plus', zout: 'minus', all: 'all', loc: 'me', swap: 'swap', bk: 'back', xfrom: 'x', xto: 'x' };
+const BUTTON_ICONS = {
+  'zoom-in': 'plus',
+  'zoom-out': 'minus',
+  'show-all': 'all',
+  locate: 'me',
+  swap: 'swap',
+  cancel: 'back',
+  'clear-from': 'x',
+  'clear-to': 'x',
+};
 const drawIcons = () => {
   for (const [id, icon] of Object.entries(BUTTON_ICONS)) $(id).innerHTML = icons[icon];
   for (const button of $('tabs').children) button.insertAdjacentHTML('afterbegin', icons[button.dataset.tab]);
-  $('now').insertAdjacentHTML('afterbegin', icons.undo);
+  $('back-to-now').insertAdjacentHTML('afterbegin', icons.undo);
 };
 
 export function startApp() {

@@ -24,8 +24,8 @@ export function makeSigns(world, labelBox) {
   const setTags = (list) => {
     for (const { element } of signs) element.remove();
     signs = (list || []).map(({ html, className = '', exitKey, below, ...sign }) => {
-      const element = newElement(`tg ${className}${below ? ' dn' : ''}`, html);
-      if (exitKey !== undefined) element.dataset.ex = exitKey;
+      const element = newElement(`map-sign ${className}${below ? ' below' : ''}`, html);
+      if (exitKey !== undefined) element.dataset.exit = exitKey;
       return {
         y: 5,
         maxDistance: Infinity,
@@ -64,13 +64,13 @@ export function makeSigns(world, labelBox) {
         return !on.avoid([left, top, left + width, top + height]);
       };
       const { shift, isBelow } = choices.find(isFree) || choices[0];
-      if (isBelow != sign.isBelow) element.classList.toggle('dn', (sign.isBelow = isBelow));
+      if (isBelow != sign.isBelow) element.classList.toggle('below', (sign.isBelow = isBelow));
       sign.shift = shift;
     }
     const aside = asideAt(sign.shift),
       left = at.x + aside - half,
       top = topAt(sign.isBelow);
-    if (aside != sign.aside) element.style.setProperty('--s', `${-(sign.aside = aside).toFixed(1)}px`);
+    if (aside != sign.aside) element.style.setProperty('--shift', `${-(sign.aside = aside).toFixed(1)}px`);
     sign.box = [left - 4, top - 1, left + width + 4, top + height + TIP + 4];
     place(element, left, top);
   };
@@ -86,7 +86,7 @@ export function makeSigns(world, labelBox) {
       drawnTrains.find((q) => q.canBePicked && shown.tripRuns.has(q.train.run));
     let isVisible = false;
     if (train) {
-      yourTrain ??= { element: newElement('tg mine', ''), isVisible: true };
+      yourTrain ??= { element: newElement('map-sign my-train', ''), isVisible: true };
       if (!yourTrain.width) {
         yourTrain.element.textContent = name;
         yourTrain.width = yourTrain.element.offsetWidth;
@@ -106,7 +106,7 @@ export function makeSigns(world, labelBox) {
   let me = null; // { element, position }
   // position: { x, z, r }, with r how many metres it may be off, or null
   const showMe = (position) => {
-    if (position) me ??= { element: newElement('me', '<i></i>') };
+    if (position) me ??= { element: newElement('my-position', '<i></i>') };
     if (me) me.position = position;
   };
   const drawMe = (isBelow) => {

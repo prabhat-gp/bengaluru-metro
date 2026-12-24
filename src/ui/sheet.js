@@ -17,15 +17,15 @@ const MID_SHARE = { home: 0.6, stations: 0.42, station: 0.46, future: 0.4, line:
   CORNER_BUTTONS = 56; // the clock and the compass above the panel
 
 const setSheetHeight = (pixels) => document.documentElement.style.setProperty('--sheet', pixels + 'px');
-const maxHeight = () => innerHeight - safeInset('t') - (state.activeField ? 8 : CORNER_BUTTONS);
+const maxHeight = () => innerHeight - safeInset('top') - (state.activeField ? 8 : CORNER_BUTTONS);
 
 // pages that scroll mark the part that always has to show
 const peekHeight = () => {
-  const peek = $('out').querySelector('[data-peek]');
-  return peek ? peek.getBoundingClientRect().bottom - $('out').getBoundingClientRect().top + 18 : 0;
+  const peek = $('page').querySelector('[data-peek]');
+  return peek ? peek.getBoundingClientRect().bottom - $('page').getBoundingClientRect().top + 18 : 0;
 };
 const fixedHeight = () => {
-  const parts = [...$('panel').children].filter((part) => part.id != 'body' && part.offsetHeight),
+  const parts = [...$('panel').children].filter((part) => part.id != 'scroller' && part.offsetHeight),
     padding = parseFloat(getComputedStyle($('panel')).paddingBottom) || 0;
   return parts.reduce((sum, part) => {
     const { marginTop, marginBottom } = getComputedStyle(part);
@@ -35,8 +35,8 @@ const fixedHeight = () => {
 const levelHeights = () => {
   const fixed = fixedHeight(),
     peek = peekHeight(),
-    summary = $('sum').parentElement == $('body') ? $('sum').offsetHeight + 12 : 0,
-    all = fixed + summary + $('out').offsetHeight + 22,
+    summary = $('summary').parentElement == $('scroller') ? $('summary').offsetHeight + 12 : 0,
+    all = fixed + summary + $('page').offsetHeight + 22,
     low = fixed + peek,
     leastMid = peek ? low : low + 22,
     most = maxHeight();
@@ -66,14 +66,14 @@ export const setLevel = (next) => {
 
 // the summary of a trip stands still above the page, or scrolls with it where there is little room
 const arrangeParts = () => {
-  const summary = $('sum'),
-    body = $('body'),
+  const summary = $('summary'),
+    body = $('scroller'),
     isLow = isPhone() && level == 'low' && !state.activeField,
     scrolls = ((isPhone() && !isLow) || isSideways()) && !summary.hidden;
-  $('go').hidden = summary.hidden || !(isLow || isSideways());
+  $('trip-buttons').hidden = summary.hidden || !(isLow || isSideways());
   if (scrolls && summary.parentElement != body) body.prepend(summary);
-  if (!scrolls && summary.parentElement == body) $('go').before(summary);
-  $('panel').classList.toggle('bare', isLow && !$('out').querySelector('[data-peek]'));
+  if (!scrolls && summary.parentElement == body) $('trip-buttons').before(summary);
+  $('panel').classList.toggle('bare', isLow && !$('page').querySelector('[data-peek]'));
 };
 const layoutSheet = () => {
   const panel = $('panel');
@@ -105,7 +105,7 @@ export function layout() {
     height = 0;
     setSheetHeight(panel.hidden && rideBarTop() ? innerHeight - rideBarTop() : 0);
   }
-  coveredAreas = ['panel', 'top', 'ctl', 'cmp', 'src', 'ride', 'loc', 'go']
+  coveredAreas = ['panel', 'top-bar', 'zoom-buttons', 'compass', 'credits', 'ride', 'locate', 'trip-buttons']
     .map($)
     .filter((part) => !part.hidden)
     .map((part) => (part == panel ? panelBox() : part.getBoundingClientRect()));
@@ -117,7 +117,7 @@ export const isCovered = ([left, top, right, bottom]) =>
 const settle = () => {
   const before = height;
   layout();
-  if (level == 'low') $('body').scrollTop = 0;
+  if (level == 'low') $('scroller').scrollTop = 0;
   // show the same in the new space, unless somebody has moved the map by hand
   if (scene && level != 'full' && Math.abs(before - height) > 8 && performance.now() - scene.touched > 4000) refit(700);
 };
@@ -128,8 +128,8 @@ export const raise = (next = 'mid') => {
 
 const startDrag = (event) => {
   if (!isPhone() || state.activeField || event.button || event.target.closest('input,select,#tabs')) return;
-  const isInPage = level == 'full' && $('body').contains(event.target);
-  if (isInPage && $('body').scrollTop > 0) return;
+  const isInPage = level == 'full' && $('scroller').contains(event.target);
+  if (isInPage && $('scroller').scrollTop > 0) return;
   drag = {
     id: event.pointerId,
     startY: event.clientY,
@@ -156,7 +156,7 @@ const moveDrag = (event) => {
       return;
     }
     drag.isMoving = true;
-    panel.classList.add('drag');
+    panel.classList.add('dragging');
     try {
       panel.setPointerCapture(drag.id);
     } catch {}
@@ -172,7 +172,7 @@ const endDrag = (event) => {
   if (!drag || event.pointerId != drag.id) return;
   const { isMoving, speed } = drag;
   drag = null;
-  $('panel').classList.remove('drag');
+  $('panel').classList.remove('dragging');
   if (!isMoving) return;
   $('panel').dataset.moved = performance.now();
   const levels = levelHeights(),
@@ -199,7 +199,7 @@ export function makeSheet() {
   const holdPage = (event) => {
     if (drag?.isInPage && event.cancelable && (drag.isMoving || event.touches[0].clientY > drag.startY)) event.preventDefault();
   };
-  $('body').addEventListener('touchmove', holdPage, { passive: false });
+  $('scroller').addEventListener('touchmove', holdPage, { passive: false });
   $('grip').onclick = () => {
     const levels = levelHeights();
     raise(['mid', 'full'].find((name) => levels[name] > height + 8) || 'low');
@@ -208,6 +208,6 @@ export function makeSheet() {
   window.visualViewport?.addEventListener('resize', () => {
     const isZoomed = visualViewport.scale > 1.05,
       keyboard = isZoomed ? 0 : Math.max(0, Math.round(innerHeight - visualViewport.height));
-    document.documentElement.style.setProperty('--kb', keyboard + 'px');
+    document.documentElement.style.setProperty('--keyboard', keyboard + 'px');
   });
 }

@@ -23,10 +23,10 @@ import { platformPicture, changeText, crossingText } from './platforms.js';
 import { planTime } from './when.js';
 import { currentTrip, endName, tripEnds } from './trip.js';
 
-const iconMark = (name) => `<span class="mk">${icons[name]}</span>`;
-const platformMark = (platform) => `<span class="pf"><small>${t('Platform')}</small>${esc(platform)}</span>`;
+const iconMark = (name) => `<span class="step-icon">${icons[name]}</span>`;
+const platformMark = (platform) => `<span class="platform-mark"><small>${t('Platform')}</small>${esc(platform)}</span>`;
 const exitMark = (exit, isEntrance) =>
-  exit ? `<span class="xt"><small>${t(isEntrance ? 'Entrance' : 'Exit')}</small>${exitBadge(exit)}</span>` : '';
+  exit ? `<span class="exit-mark"><small>${t(isEntrance ? 'Entrance' : 'Exit')}</small>${exitBadge(exit)}</span>` : '';
 const paragraph = (html) => `<p>${html}</p>`;
 
 const autoText = ({ minutes: time, fare }) => commaList(t('about {time}', { time: minutes(time) }), fareText(fare));
@@ -36,7 +36,7 @@ const busStep = (time, connection, from, to) => {
   const { bus, wait, ride, fare, every } = connection;
   return {
     time,
-    kind: 'r',
+    kind: 'road',
     mark: iconMark('bus'),
     title: t('Bus {x}', { x: esc(orList(bus.numbers)) }),
     text: commaList(t('about {time} with the wait', { time: minutes(wait + ride) }), fareText(fare)),
@@ -62,21 +62,21 @@ const accessSteps = (access, origin, start) => {
   };
   if (mode == 'walk') {
     const text = t('{time} walk to {place}', { time: minutes(walk), place });
-    return [{ ...first, kind: 'w', mark: iconMark('walk'), text, ...entering }];
+    return [{ ...first, kind: 'walk', mark: iconMark('walk'), text, ...entering }];
   }
   if (mode == 'auto') {
     const text = t('Auto to {place}, {far}: {x}', { place, far: distance(access.km * 1000), x: autoText(access) });
-    return [{ ...first, kind: 'r', mark: iconMark('auto'), text, ...entering }];
+    return [{ ...first, kind: 'road', mark: iconMark('auto'), text, ...entering }];
   }
   const boarding = planner.placeStop(access.bus),
     alighting = planner.stationStop(access.bus),
     atStop = start + placeWalk * 60;
   return [
-    { ...first, kind: 'w', mark: iconMark('walk'), text: walkToStop(placeWalk, boarding) },
+    { ...first, kind: 'walk', mark: iconMark('walk'), text: walkToStop(placeWalk, boarding) },
     busStep(atStop, access, boarding, alighting),
     {
       time: atStop + (access.wait + access.ride) * 60,
-      kind: 'w',
+      kind: 'walk',
       mark: iconMark('walk'),
       title: esc(alighting.name),
       text: t('{time} walk to {place}', { time: minutes(stationWalk), place }),
@@ -91,7 +91,7 @@ const egressSteps = (egress, destination, start) => {
     atStreet = start + planner.INSIDE * 60;
   const leaving = (next) => ({
     time: start,
-    kind: mode == 'walk' ? 'w' : 'x',
+    kind: mode == 'walk' ? 'walk' : 'change',
     mark: iconMark('out'),
     title: esc(stationName(station)),
     text: commaList(exit && exitName(exit), exit && exitSide(exit, false, true), next) || t('Leave the station'),
@@ -105,14 +105,14 @@ const egressSteps = (egress, destination, start) => {
   });
   const arrival = {
     time: start + planner.leadSeconds(egress),
-    kind: 'e',
+    kind: 'end',
     mark: iconMark('pin'),
     title: esc(endName(destination)),
   };
   if (mode == 'walk') return [leaving(t('{time} walk', { time: minutes(walk) })), arrival];
   if (mode == 'auto') {
     const text = commaList(distance(egress.km * 1000), autoText(egress));
-    return [leaving(), { time: atStreet, kind: 'r', mark: iconMark('auto'), title: t('Auto'), text }, arrival];
+    return [leaving(), { time: atStreet, kind: 'road', mark: iconMark('auto'), title: t('Auto'), text }, arrival];
   }
   const boarding = planner.stationStop(egress.bus),
     alighting = planner.placeStop(egress.bus),
@@ -122,7 +122,7 @@ const egressSteps = (egress, destination, start) => {
     busStep(atStop, egress, boarding, alighting),
     {
       time: atStop + (egress.wait + egress.ride) * 60,
-      kind: 'w',
+      kind: 'walk',
       mark: iconMark('walk'),
       title: esc(alighting.name),
       text: t('{time} walk', { time: minutes(placeWalk) }),
@@ -133,14 +133,14 @@ const egressSteps = (egress, destination, start) => {
 
 const trainStep = (leg, index) => {
   const stops = leg.stops.slice(1).map(({ station, arr }) => {
-    const name = `<button data-stn="${station.i}">${esc(stationName(station))}</button>`;
-    return `<li>${name}<span class="n">${clock(arr)}</span></li>`;
+    const name = `<button data-station="${station.i}">${esc(stationName(station))}</button>`;
+    return `<li>${name}<span class="digits">${clock(arr)}</span></li>`;
   });
   return {
     time: leg.dep,
-    kind: 'l',
+    kind: 'train',
     colour: lineColour(leg.line),
-    mark: badge(leg.line, 'l'),
+    mark: badge(leg.line, 'large'),
     title: t('{line} to {place}', { line: lineName(leg.line), place: esc(stationName(leg.towards)) }),
     text: t('From {place}, {stops}, {time}', {
       place: esc(stationName(leg.from)),
@@ -148,7 +148,7 @@ const trainStep = (leg, index) => {
       time: duration(leg.arr - leg.dep),
     }),
     right: platformMark(leg.platform),
-    details: `<ol class="st">${stops.join('')}</ol>`,
+    details: `<ol class="stops">${stops.join('')}</ol>`,
     look: { leg: index },
   };
 };
@@ -159,7 +159,7 @@ const changeStep = (previous, leg, index) => {
     how = crossingText(change);
   return {
     time: previous.arr,
-    kind: 'w',
+    kind: 'walk',
     mark: iconMark('change'),
     title: t('Change at {place}', { place: esc(stationName(leg.from)) }),
     text: change.samePlatform
@@ -178,7 +178,7 @@ const lastStation = (station, time) => {
     question = planner.exitsOf(station.i).length > 1 ? t('Which exit do you need?') : '';
   return {
     time,
-    kind: 'e',
+    kind: 'end',
     mark: iconMark('out'),
     title: esc(stationName(station)),
     text: exit ? commaList(exitName(exit), exitSide(exit, false, true)) : question,
@@ -199,7 +199,7 @@ export const tripSteps = () => {
     if (isEgress) return egressSteps(alone, to, start);
     const time = start + planner.leadSeconds(alone),
       title = esc(stationName(alone.station));
-    return [...accessSteps(alone, from, start), { time, kind: 'e', mark: iconMark('pin'), title }];
+    return [...accessSteps(alone, from, start), { time, kind: 'end', mark: iconMark('pin'), title }];
   }
   const { dep, arr, legs } = currentTrip();
   return [
@@ -213,13 +213,13 @@ const stepHtml = (step, index) => {
   const { time, kind, colour, mark, title, text, right = '', note, details } = step,
     isOpen = state.openStep == index;
   const row =
-    `<span class="n t">${clockShort(time)}</span>${mark}` +
-    `<span class="tx"><b>${title}</b>${text ? `<small>${text}</small>` : ''}</span>${right}`;
+    `<span class="digits step-time">${clockShort(time)}</span>${mark}` +
+    `<span class="step-text"><b>${title}</b>${text ? `<small>${text}</small>` : ''}</span>${right}`;
   const body = details
-    ? `<button class="sr" data-step="${index}" aria-expanded="${isOpen}">${row}${icons.down}</button>` +
-      (isOpen ? `<div class="in">${details}</div>` : '')
-    : `<div class="sr">${row}</div>`;
-  const style = colour ? ` style="--c:${colour}"` : '';
-  return `<li class="sp ${kind}"${style}>${body}${note ? `<p class="gn">${note}</p>` : ''}</li>`;
+    ? `<button class="step-row" data-step="${index}" aria-expanded="${isOpen}">${row}${icons.down}</button>` +
+      (isOpen ? `<div class="step-details">${details}</div>` : '')
+    : `<div class="step-row">${row}</div>`;
+  const style = colour ? ` style="--colour:${colour}"` : '';
+  return `<li class="step ${kind}"${style}>${body}${note ? `<p class="gate-note">${note}</p>` : ''}</li>`;
 };
 export const stepsHtml = () => `<ol class="steps">${tripSteps().map(stepHtml).join('')}</ol>`;

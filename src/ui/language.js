@@ -10,12 +10,12 @@ import { drawFlatMap, drawFlatRoute } from './flat-map.js';
 /** Fills in the texts of index.html */
 export const applyLanguage = () => {
   const all = (name) => document.querySelectorAll(`[data-${name}]`);
-  for (const element of all('t')) element.textContent = t(element.dataset.t);
-  for (const element of all('l')) element.setAttribute('aria-label', t(element.dataset.l));
-  for (const element of all('h')) element.title = t(element.dataset.h);
-  for (const element of all('p')) element.placeholder = t(element.dataset.p);
-  $('lang').querySelector('b').textContent = LANGS.find(([code]) => code == lang)[2];
-  $('about').querySelector('.in').innerHTML = aboutHtml();
+  for (const element of all('text')) element.textContent = t(element.dataset.text);
+  for (const element of all('label')) element.setAttribute('aria-label', t(element.dataset.label));
+  for (const element of all('hint')) element.title = t(element.dataset.hint);
+  for (const element of all('placeholder')) element.placeholder = t(element.dataset.placeholder);
+  $('language-button').querySelector('b').textContent = LANGS.find(([code]) => code == lang)[2];
+  $('about').querySelector('.dialog-body').innerHTML = aboutHtml();
   document.title = t('Bengaluru metro in 3D');
   planner.setWords(lang == 'en' ? null : { station: stationName, place: placeName });
 };
@@ -38,13 +38,14 @@ export const nameMapLabels = async () => {
 };
 
 export const showLanguages = (visible) => {
-  $('langs').hidden = !visible;
-  $('lang').setAttribute('aria-expanded', visible);
+  $('language-popup').hidden = !visible;
+  $('language-button').setAttribute('aria-expanded', visible);
   if (!visible) return;
   const buttons = LANGS.map(
     ([code, name]) => `<button data-lang="${code}" lang="${code}" aria-pressed="${code == lang}">${name}</button>`,
   );
-  $('langs').innerHTML = `<div class="sg col" role="group" aria-label="${t('Language')}">${buttons.join('')}</div>`;
+  $('language-popup').innerHTML =
+    `<div class="choice column" role="group" aria-label="${t('Language')}">${buttons.join('')}</div>`;
 };
 export const changeLanguage = async (code) => {
   try {

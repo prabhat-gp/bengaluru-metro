@@ -99,7 +99,7 @@ export const toggleLine = (id) => {
   showView('stations');
   if (!state.lineId) return;
   const scroll = { block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' };
-  requestAnimationFrame(() => document.querySelector(`[data-ln="${id}"]`)?.scrollIntoView(scroll));
+  requestAnimationFrame(() => document.querySelector(`[data-line="${id}"]`)?.scrollIntoView(scroll));
 };
 export const planFromStation = (field) => {
   const station = stations[state.stationIndex];
@@ -109,8 +109,8 @@ export const planFromStation = (field) => {
 
 const scrollToOpenStep = () => {
   const scroll = () => {
-    const step = $('out').querySelector('[data-step][aria-expanded=true]')?.parentElement,
-      body = $('body');
+    const step = $('page').querySelector('[data-step][aria-expanded=true]')?.parentElement,
+      body = $('scroller');
     if (!step) return;
     if (!isSmall()) return step.scrollIntoView({ block: 'nearest' });
     body.scrollTop += step.getBoundingClientRect().top - body.getBoundingClientRect().top - 4;

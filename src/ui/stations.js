@@ -11,7 +11,7 @@ const NAME_LENGTH = 60, // enough results to find every station among the places
   SHORT_TRIP_SOON = 2700;
 
 export const pageHead = (title, sub = '') =>
-  `<div class="hd"><button data-a="back" aria-label="${t('Back')}">${icons.back}</button><div>${title}${sub}</div></div>`;
+  `<div class="page-head"><button data-action="back" aria-label="${t('Back')}">${icons.back}</button><div>${title}${sub}</div></div>`;
 
 const lineHtml = ([id, line]) => {
   const isOpen = state.lineId == id,
@@ -19,10 +19,10 @@ const lineHtml = ([id, line]) => {
     ends = t('{a} to {b}', { a: esc(stationName(stops[0])), b: esc(stationName(stops.at(-1))) });
   const stopHtml = (station) => {
     const others = station.lines.filter((other) => other != id);
-    return `<li><button data-stn="${station.i}"><span>${esc(stationName(station))}</span>${others.length ? badges(others) : ''}</button></li>`;
+    return `<li><button data-station="${station.i}"><span>${esc(stationName(station))}</span>${others.length ? badges(others) : ''}</button></li>`;
   };
   return (
-    `<div class="ln" style="--c:${line.c}"><button class="lh" data-ln="${id}" aria-expanded="${isOpen}">${badge(id, 'l')}` +
+    `<div class="line-stations" style="--colour:${line.c}"><button class="line-head" data-line="${id}" aria-expanded="${isOpen}">${badge(id, 'large')}` +
     `<span><b>${lineName(id)}</b><small>${ends}, ${tn('{n} station', '{n} stations', stops.length)}</small></span>${icons.down}</button>` +
     `${isOpen ? `<ol>${stops.map(stopHtml).join('')}</ol>` : ''}</div>`
   );
@@ -31,7 +31,7 @@ const nextLineHtml = () => {
   const index = network.fut.findIndex((line) => line.k == 'BLUE'),
     text = t('Not open yet, first part planned for {year}', { year: network.fut[index].year });
   return (
-    `<div class="ln"><button class="lh soon" data-fut="${index}">${badge('BLUE', 'l')}` +
+    `<div class="line-stations"><button class="line-head planned" data-future="${index}">${badge('BLUE', 'large')}` +
     `<span><b>${lineName('BLUE')}</b><small>${text}</small></span>${icons.chev}</button></div>`
   );
 };
@@ -39,7 +39,7 @@ const stationRow = ({ station }) => {
   const name = stationName(station),
     otherName = name == station.name ? station.kn : station.name;
   return (
-    `<button class="row" data-stn="${station.i}">${badges(station.lines)}` +
+    `<button class="row" data-station="${station.i}">${badges(station.lines)}` +
     `<span><b>${esc(name)}</b><small>${esc(otherName)}</small></span></button>`
   );
 };
@@ -53,8 +53,8 @@ export const stationRows = (query) => {
 export const stationListHtml = () => {
   const typing = 'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
   return (
-    `<h2>${t('Stations')}</h2><div class="f" data-peek><label for="q">${t('Find')}</label>` +
-    `<input id="q" ${typing} placeholder="${t('Station name')}"></div><div id="sl">${stationRows(state.query)}</div>`
+    `<h2>${t('Stations')}</h2><div class="field" data-peek><label for="station-search">${t('Find')}</label>` +
+    `<input id="station-search" ${typing} placeholder="${t('Station name')}"></div><div id="station-list">${stationRows(state.query)}</div>`
   );
 };
 
@@ -74,11 +74,11 @@ const directionHtml = ({ line, to, platform, departures, last, short }, time) =>
     .map((trip) => {
       const otherPlatform = trip.platform == platform ? '' : ', ' + t('platform {a}', { a: esc(trip.platform) }),
         text = t('Only to {place}', { place: esc(stationName(trip.to)) }) + otherPlatform;
-      return `<small class="n sh"><span>${text}</span><span>${nextTrains(trip.departures, time)}</span></small>`;
+      return `<small class="digits short-trains"><span>${text}</span><span>${nextTrains(trip.departures, time)}</span></small>`;
     });
   return (
-    `<div class="bd">${badge(line)}<b>${esc(stationName(to))}</b><b class="n">${nextTrains(departures, time)}</b>` +
-    `<small class="n">${t('Platform {a}, last train {time}', { a: esc(platform), time: clock(last) })}</small>` +
+    `<div class="board-row">${badge(line)}<b>${esc(stationName(to))}</b><b class="digits">${nextTrains(departures, time)}</b>` +
+    `<small class="digits">${t('Platform {a}, last train {time}', { a: esc(platform), time: clock(last) })}</small>` +
     `${shortTrips.join('')}</div>`
   );
 };
@@ -94,8 +94,8 @@ const stationHead = (station) => {
     isUnderground = scene ? scene.isUnderground(station.i) : station.underground;
   return pageHead(
     `<h2>${esc(name)}</h2>`,
-    `<p class="kn">${esc(isEnglish ? station.kn : station.name)}</p>` +
-      `<p class="m">${fullName}${isUnderground ? t('Underground') : t('Elevated')}</p>`,
+    `<p class="other-name">${esc(isEnglish ? station.kn : station.name)}</p>` +
+      `<p class="quiet">${fullName}${isUnderground ? t('Underground') : t('Elevated')}</p>`,
   );
 };
 export const boardHtml = () => {
@@ -104,15 +104,15 @@ export const boardHtml = () => {
     directions = planner.directions(station.i, day, time);
   return (
     stationHead(station) +
-    `<div class="bs" data-peek><button class="btn o" data-a="fromhere">${t('From here')}</button>` +
-    `<button class="btn" data-a="tohere">${t('To here')}</button></div>` +
+    `<div class="buttons" data-peek><button class="btn secondary" data-action="fromHere">${t('From here')}</button>` +
+    `<button class="btn" data-action="toHere">${t('To here')}</button></div>` +
     `<div>${directions.map((direction) => directionHtml(direction, time)).join('') || noMoreTrains(station.i, day)}</div>` +
     `<h3>${t('Exits')}</h3>${exitList(station)}`
   );
 };
 
 const viewSwitch = (isDriverView) =>
-  `<div class="sg" data-peek role="group" aria-label="${t('View')}">` +
+  `<div class="choice" data-peek role="group" aria-label="${t('View')}">` +
   `<button data-cab="0" aria-pressed="${!isDriverView}">${t('Outside')}</button>` +
   `<button data-cab="1" aria-pressed="${isDriverView}">${t('Driver’s view')}</button></div>`;
 export const trainHtml = () => {
@@ -128,14 +128,14 @@ export const trainHtml = () => {
       });
   const stops = pattern.s.slice(info.i, info.i + 7).map((index, n) => {
     const time = clock(run.start - offset + pattern.a[info.i + n]);
-    return `<li><button data-stn="${index}">${esc(stationName(stations[index]))}</button><span class="n">${time}</span></li>`;
+    return `<li><button data-station="${index}">${esc(stationName(stations[index]))}</button><span class="digits">${time}</span></li>`;
   });
   return (
     pageHead(
       `<h2>${t('To {place}', { place: esc(stationName(info.to)) })}</h2>`,
-      `<p class="lnm">${badge(info.line)}${lineName(info.line)}</p>`,
+      `<p class="line-name">${badge(info.line)}${lineName(info.line)}</p>`,
     ) +
     `<p>${where}${info.isUnderground ? '. ' + t('Underground here.') : ''}</p>${viewSwitch(scene.driverView)}` +
-    `<ol class="st" style="--c:${lineColour(info.line)}">${stops.join('')}</ol>`
+    `<ol class="stops" style="--colour:${lineColour(info.line)}">${stops.join('')}</ol>`
   );
 };

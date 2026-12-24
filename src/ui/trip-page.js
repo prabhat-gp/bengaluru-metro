@@ -27,31 +27,31 @@ const LONG_WAIT = 45 * 60,
   NOON = 12 * 3600;
 
 const note = (html) => `<p class="note">${html}</p>`;
-const quiet = (html) => `<p class="m">${html}</p>`;
-const rideButton = () => `<button class="btn" data-a="ride">${icons.play}${t('Ride along')}</button>`;
+const quiet = (html) => `<p class="quiet">${html}</p>`;
+const rideButton = () => `<button class="btn" data-action="ride">${icons.play}${t('Ride along')}</button>`;
 
 const roadChip = ({ mode, minutes: time }) =>
-  mode == 'here' ? '' : `<span class="cp">${icons[mode]}${minutesShort(time)}</span>`;
+  mode == 'here' ? '' : `<span class="road-part">${icons[mode]}${minutesShort(time)}</span>`;
 const exitChip = (egress, isPlace) => {
   const exit = planner.exit(isPlace ? egress.exit : state.exitKey);
   if (exit) {
     const name = exit.letter ? `${t('Exit')}<b>${esc(exit.letter)}</b>` : exitName(exit);
-    return `<button class="cx" data-ex="${exit.key}">${name}</button>`;
+    return `<button class="exit-sign" data-exit="${exit.key}">${name}</button>`;
   }
-  if (isPlace) return `<span class="cx">${t('Exit on the {side}', { side: sideOf(egress.station, state.to) })}</span>`;
+  if (isPlace) return `<span class="exit-sign">${t('Exit on the {side}', { side: sideOf(egress.station, state.to) })}</span>`;
   const canChoose = planner.exitsOf(egress.station.i).length > 1;
-  return canChoose ? `<button class="cx o" data-a="exits">${t('Choose exit')}</button>` : '';
+  return canChoose ? `<button class="exit-sign secondary" data-action="exits">${t('Choose exit')}</button>` : '';
 };
 const chipLine = (chips) => {
   const items = chips.filter(Boolean).map((chip, i) => `<span>${i ? icons.chev : ''}${chip}</span>`);
-  return `<div class="s2">${items.join('')}</div>`;
+  return `<div class="chain">${items.join('')}</div>`;
 };
 
 const aloneSummary = ({ alone, isEgress }) => {
   const title = t({ walk: '{time} on foot', bus: '{time} by bus', auto: '{time} by auto' }[alone.mode], {
     time: duration(planner.leadSeconds(alone)),
   });
-  return `<div class="s1"><h2>${title}</h2></div>${chipLine([roadChip(alone), isEgress && exitChip(alone, true)])}`;
+  return `<div class="summary-head"><h2>${title}</h2></div>${chipLine([roadChip(alone), isEgress && exitChip(alone, true)])}`;
 };
 export const summaryHtml = () => {
   const { result, when, to } = state;
@@ -73,20 +73,20 @@ export const summaryHtml = () => {
     price = fareText([0, 1].map((i) => onRoad.reduce((sum, { fare }) => sum + fare[i], trip.fare)));
 
   const title = t('Arrive {time}', { time: clock(arrive) }) + (daysLater > 0 ? ` <small>${dayText}</small>` : ''),
-    lines = trip.legs.map((leg) => badge(leg.line, 'l')),
+    lines = trip.legs.map((leg) => badge(leg.line, 'large')),
     details = commaList(
       t('Leave {time}', { time: clock(leave) }) + (isSoon ? ` (${waitText})` : ''),
       changeCount(trip.legs.length - 1),
       onRoad.length ? t('about {time}', { time: price }) : price,
     );
   return (
-    `<div class="s1"><h2>${title}</h2><b class="n">${duration(arrive - leave)}</b></div>` +
+    `<div class="summary-head"><h2>${title}</h2><b class="digits">${duration(arrive - leave)}</b></div>` +
     chipLine([roadChip(access), ...lines, exitChip(egress, to.isPlace), roadChip(egress)]) +
-    `<p class="m n">${details}</p>`
+    `<p class="quiet digits">${details}</p>`
   );
 };
 export const actionsHtml = () => {
-  const steps = `<button class="btn o" data-a="steps">${t('Steps')}</button>`;
+  const steps = `<button class="btn secondary" data-action="steps">${t('Steps')}</button>`;
   return steps + (scene && !state.result.alone ? rideButton() : '');
 };
 
@@ -126,18 +126,18 @@ const otherWaysHtml = () => {
     const name = i ? wayName(way) : t('Best way: {x}', { x: wayName(way) }),
       details = i ? advantages(way) : t('Best mix of time, price, walking and changes');
     return (
-      `<button class="row wy" data-way="${i}"><span><b>${name}</b><small>${details}</small></span>` +
-      `<span class="n"><b>${duration(way.minutes * 60)}</b><small>₹${way.fare}</small></span></button>`
+      `<button class="row way" data-way="${i}"><span><b>${name}</b><small>${details}</small></span>` +
+      `<span class="digits"><b>${duration(way.minutes * 60)}</b><small>₹${way.fare}</small></span></button>`
     );
   });
   if (rows.length < 2) return '';
-  return `<div id="others"><h3>${t('Other ways')}</h3><div class="list">${rows.join('')}</div></div>`;
+  return `<div id="other-ways"><h3>${t('Other ways')}</h3><div class="list">${rows.join('')}</div></div>`;
 };
 
 const autoRow = ({ km, auto, fare }, title) =>
-  `<div class="list"><div class="row wy no"><span><b>${title}</b>` +
+  `<div class="list"><div class="row way static"><span><b>${title}</b>` +
   `<small>${t('No metro, {far}', { far: distance(km * 1000) })}</small></span>` +
-  `<span class="n"><b>${duration(auto * 60)}</b><small>₹${fare}</small></span></div></div>`;
+  `<span class="digits"><b>${duration(auto * 60)}</b><small>₹${fare}</small></span></div></div>`;
 
 // a line being built that will stop closer to a place
 const upcomingNote = (candidates) => {
@@ -150,7 +150,7 @@ const upcomingNote = (candidates) => {
         place.note == 'airport'
           ? t('No metro reaches the airport yet. The {line} is planned to, in {year}.', values)
           : t('The {line} is planned to stop closer to {place}, in {year}.', values);
-    return note(`${text} <button class="lt" data-fut="${upcoming.i}">${t('See it')}</button>`);
+    return note(`${text} <button class="text-button" data-future="${upcoming.i}">${t('See it')}</button>`);
   }
   return '';
 };
@@ -171,7 +171,7 @@ const noMetroHtml = (direct) => {
   const rows = places.map(({ place, station, metres }) => {
     const details = t('Nearest station to {place}, {far} by road', { place: esc(endName(place)), far: distance(metres * 1.3) });
     return (
-      `<button class="row" data-stn="${station.i}">${badges(station.lines)}` +
+      `<button class="row" data-station="${station.i}">${badges(station.lines)}` +
       `<span><b>${esc(stationName(station))}</b><small>${details}</small></span></button>`
     );
   });
@@ -220,7 +220,7 @@ const closedNote = (direct, firstTrip, daysLater) => {
 
 const timesHtml = ({ trips }) => {
   const buttons = trips.map(
-    ({ dep }, i) => `<button class="n" data-dep="${i}" aria-pressed="${i == state.tripIndex}">${clock(dep)}</button>`,
+    ({ dep }, i) => `<button class="digits" data-departure="${i}" aria-pressed="${i == state.tripIndex}">${clock(dep)}</button>`,
   );
   return `<div class="times" role="group" aria-label="${t('Train times')}">${buttons.join('')}</div>`;
 };
@@ -233,7 +233,7 @@ const priceHtml = (trip, connections) => {
       .map(({ mode, fare }) => t(mode == 'bus' ? 'Bus {x}' : 'Auto {x}', { x: fareText(fare) })),
     isUnknown = fares.length < onRoad.length; // the bus timetable has no price for some routes
   const parts = [metro, ...fares, ...(isUnknown ? [t('Bus fare extra')] : [])];
-  return `<p class="m n">${parts.join('. ')}.${onRoad.length ? ' ' + t('Times on the road are averages for this hour.') : ''}</p>`;
+  return `<p class="quiet digits">${parts.join('. ')}.${onRoad.length ? ' ' + t('Times on the road are averages for this hour.') : ''}</p>`;
 };
 
 const waysHtml = (result) => {
@@ -267,9 +267,9 @@ const waysHtml = (result) => {
   parts.push(stepsHtml(), priceHtml(trip, [access, egress]), otherWaysHtml(), upcomingNote(upcoming));
   if (lastBack) {
     const values = { place: esc(stationName(egress.station)), time: clock(lastBack.dep) };
-    parts.push(`<p class="m n">${t('Last train back leaves {place} at {time}.', values)}</p>`);
+    parts.push(`<p class="quiet digits">${t('Last train back leaves {place} at {time}.', values)}</p>`);
   }
-  if (scene) parts.push(`<div class="bs sk">${rideButton()}</div>`);
+  if (scene) parts.push(`<div class="buttons sticky">${rideButton()}</div>`);
   return parts.join('');
 };
 

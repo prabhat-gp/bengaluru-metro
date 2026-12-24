@@ -40,9 +40,9 @@ const showTabs = () => {
 const briefHtml = () => {
   const name = (end) => `<span>${esc(end ? endName(end) : '')}</span>`;
   return (
-    `<button data-a="back" class="bk" aria-label="${t('Back')}">${icons.back}</button>` +
-    `<button class="od2" data-a="edit" title="${t('Change start or destination')}">${name(state.from)}${icons.chev}${name(state.to)}</button>` +
-    `<button class="chip" data-a="editwhen">${icons.time}<span>${whenText(true)}</span></button>`
+    `<button data-action="back" class="back" aria-label="${t('Back')}">${icons.back}</button>` +
+    `<button class="brief-ends" data-action="edit" title="${t('Change start or destination')}">${name(state.from)}${icons.chev}${name(state.to)}</button>` +
+    `<button class="chip" data-action="editWhen">${icons.time}<span>${whenText(true)}</span></button>`
   );
 };
 const showFields = (isTyping) => {
@@ -59,26 +59,26 @@ const showForm = (view, isTyping) => {
   const isPlanning = view == 'home' || view == 'trip',
     isBrief = view == 'trip' && !isTyping && !state.editing && isSmall(),
     isCompact = isCompactHome();
-  $('ask').hidden = !isCompact;
-  morph($('ask'), isCompact ? compactHomeHtml() : '');
-  $('plan').hidden = !isPlanning || isBrief || isCompact;
+  $('quick-start').hidden = !isCompact;
+  morph($('quick-start'), isCompact ? compactHomeHtml() : '');
+  $('form').hidden = !isPlanning || isBrief || isCompact;
   $('brief').hidden = !isBrief;
   if (isBrief) morph($('brief'), briefHtml());
-  $('title').hidden = view == 'trip' || isTyping;
+  $('form-title').hidden = view == 'trip' || isTyping;
   if (isPlanning) showFields(isTyping);
-  for (const field of ['from', 'to']) $('x' + field).hidden = !state[field];
+  for (const field of ['from', 'to']) $('clear-' + field).hidden = !state[field];
 };
 export const showSummary = (isVisible = true) => {
   const html = isVisible ? summaryHtml() : '';
-  $('sum').hidden = !html;
-  morph($('sum'), html);
-  morph($('go'), html && actionsHtml());
+  $('summary').hidden = !html;
+  morph($('summary'), html);
+  morph($('trip-buttons'), html && actionsHtml());
 };
 const showPage = (view, isFresh) => {
   const html = VIEWS[view].html();
-  if (isFresh || $('sug')) $('out').innerHTML = html;
-  else morph($('out'), html);
-  if (view == 'stations' && $('q').value != state.query) $('q').value = state.query;
+  if (isFresh || $('suggestions')) $('page').innerHTML = html;
+  else morph($('page'), html);
+  if (view == 'stations' && $('station-search').value != state.query) $('station-search').value = state.query;
 };
 
 const updateFlatMap = (view) => {
@@ -125,7 +125,7 @@ export function showView(view, change) {
   if (isNew) state.editing = false;
 
   $('panel').hidden = view == 'ride';
-  $('panel').dataset.v = view;
+  $('panel').dataset.view = view;
   $('panel').classList.toggle('typing', isTyping);
   showTabs();
   showForm(view, isTyping);
@@ -133,10 +133,10 @@ export function showView(view, change) {
   if (isTyping) showSuggestions();
   else showPage(view, isFresh);
   if (isFresh) {
-    $('body').scrollTop = 0;
+    $('scroller').scrollTop = 0;
     if (isPhone()) setLevel(openLevel(view));
   }
-  const times = $('out').querySelector('.times');
+  const times = $('page').querySelector('.times');
   if (times && (isFresh || change)) times.scrollLeft = state.result?.by ? 9999 : 0;
   layout();
   updateFlatMap(view);
@@ -145,11 +145,11 @@ export function showView(view, change) {
 
 let toastTimer = 0;
 export const showToast = (text) => {
-  const box = $('say');
+  const box = $('toast');
   box.textContent = text;
-  box.classList.add('on');
+  box.classList.add('visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => box.classList.remove('on'), 6500);
+  toastTimer = setTimeout(() => box.classList.remove('visible'), 6500);
 };
 /** Something went wrong: the home page keeps the text, other pages show it for a few seconds */
 export const showMessage = (text) => {

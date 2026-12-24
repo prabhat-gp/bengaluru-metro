@@ -59,9 +59,9 @@ export const inkOn = (colour) => {
   return 0.3 * r + 0.59 * g + 0.11 * b > 0.54 ? '#15181d' : '#fff';
 };
 export const badge = (line, className = '') => {
-  const style = `--c:${lineColour(line)};--i:${inkOn(lineColour(line))}`;
-  return `<span class="bg ${className}" style="${style}" title="${esc(lineName(line))}">${LINE_LETTER[line]}</span>`;
+  const style = `--colour:${lineColour(line)};--on-colour:${inkOn(lineColour(line))}`;
+  return `<span class="badge ${className}" style="${style}" title="${esc(lineName(line))}">${LINE_LETTER[line]}</span>`;
 };
-export const badges = (lines) => `<span class="ds">${lines.map((line) => badge(line)).join('')}</span>`;
+export const badges = (lines) => `<span class="badges">${lines.map((line) => badge(line)).join('')}</span>`;
 
-export const exitBadge = (exit) => `<span class="eb">${exit.letter ? esc(exit.letter) : icons.out}</span>`;
+export const exitBadge = (exit) => `<span class="letter-box">${exit.letter ? esc(exit.letter) : icons.out}</span>`;

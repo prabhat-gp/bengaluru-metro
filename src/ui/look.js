@@ -21,14 +21,14 @@ export const mapRoom = (sides = 0, above = 0, below = 0) => {
     return {
       left: 12 + margin,
       right: innerWidth - 12 - margin - zoomButtons,
-      top: 58 + above + safeInset('t'),
+      top: 58 + above + safeInset('top'),
       bottom: Math.max(170, (rideBar ?? innerHeight - panel.height) - 16 - below),
     };
   if (isSideways()) {
     const rideButton = state.view == 'trip' ? 42 : 0;
     return {
       left: panelRight + 16 + margin,
-      right: innerWidth - 16 - margin - zoomButtons - safeInset('r'),
+      right: innerWidth - 16 - margin - zoomButtons - safeInset('right'),
       top: 34 + above * 0.6,
       bottom: (rideBar ?? innerHeight) - 14 - below * 0.6 - rideButton,
     };
@@ -54,7 +54,7 @@ const exitSign = (exit, isChosen, isEntrance) => {
     z: exit.z,
     y: isChosen ? 9 : 6,
     exitKey: exit.key,
-    className: isChosen ? 'on' : 's',
+    className: isChosen ? 'chosen' : 'small',
     maxDistance: isChosen ? Infinity : 2600,
     html: isChosen ? word + (letter ? `<b>${letter}</b>` : '') : `<b>${letter || icons.out}</b>`,
   };
@@ -96,8 +96,8 @@ const busStopSigns = (which, nameBelow) => {
       ? { x: stop.x, z: stop.z, below: !nameBelow, maxDistance: Math.max(700, Math.min(12000, metres * 14)) }
       : { x: stop.x, z: stop.z, below: stop == boarding, maxDistance: 12000 };
   return [
-    { ...position(boarding), className: 'on', html: `${t('Bus')}<b>${esc(connection.bus.numbers[0])}</b>` },
-    { ...position(alighting), className: 't', html: t('Get off') },
+    { ...position(boarding), className: 'chosen', html: `${t('Bus')}<b>${esc(connection.bus.numbers[0])}</b>` },
+    { ...position(alighting), className: 'plain', html: t('Get off') },
   ];
 };
 
@@ -217,8 +217,8 @@ export const lookChange = (previous, next, ms) => {
   scene.showOnly([]);
   scene.setWalks([{ mode: 'cross', points: crossing.path }]);
   scene.setTags([
-    { ...crossing.from, className: 'on', html: `${t('Get off')}<b>${esc(from.platform)}</b>` },
-    { ...crossing.to, className: 'on', html: `${t('Board')}<b>${esc(to.platform)}</b>` },
+    { ...crossing.from, className: 'chosen', html: `${t('Get off')}<b>${esc(from.platform)}</b>` },
+    { ...crossing.to, className: 'chosen', html: `${t('Board')}<b>${esc(to.platform)}</b>` },
   ]);
   scene.openRoof(crossing.roof);
   fly(crossing.view, ms);

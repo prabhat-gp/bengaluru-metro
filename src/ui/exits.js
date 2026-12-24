@@ -55,12 +55,12 @@ export const noExitNote = (station, place, leaving) => {
 };
 
 const liftMark = (exits) =>
-  exits.some((exit) => exit.hasLift) ? `<span class="wc" title="${t('Wheelchair access')}">${icons.acc}</span>` : '';
+  exits.some((exit) => exit.hasLift) ? `<span class="step-free" title="${t('Wheelchair access')}">${icons.acc}</span>` : '';
 const smallText = (...parts) => (parts.some(Boolean) ? `<small>${parts.filter(Boolean).join('. ')}</small>` : '');
 
 export const exitRow = (exit, isEntrance) => {
   const name = `<b>${exitName(exit, isEntrance)}</b>${liftMark([exit])}${smallText(exitSide(exit, isEntrance))}`;
-  return `<button class="ex" data-ex="${exit.key}">${exitBadge(exit)}<span>${name}</span>${scene ? icons.chev : ''}</button>`;
+  return `<button class="tile" data-exit="${exit.key}">${exitBadge(exit)}<span>${name}</span>${scene ? icons.chev : ''}</button>`;
 };
 
 const nearbyPlaces = (exits) => {
@@ -73,9 +73,9 @@ const nearbyPlaces = (exits) => {
 };
 const exitButton = (exit, className, html) => {
   const label = commaList(exitName(exit), exitSide(exit, false, true));
-  return `<button class="${className}" data-ex="${exit.key}" aria-pressed="${state.exitKey == exit.key}" aria-label="${label}">${html}</button>`;
+  return `<button class="${className}" data-exit="${exit.key}" aria-pressed="${state.exitKey == exit.key}" aria-label="${label}">${html}</button>`;
 };
-const letterButton = (exit) => exitButton(exit, 'eb', exit.letter ? esc(exit.letter) : icons.out);
+const letterButton = (exit) => exitButton(exit, 'letter-box', exit.letter ? esc(exit.letter) : icons.out);
 
 // stairs on both sides of a road: two places to pick in one row
 const hasBothSides = ({ ends }) => ends.length > 1 && ends.some((exit) => exit.bridge?.across);
@@ -86,9 +86,9 @@ const bothSidesRow = ({ ends }) => {
   const sideButton = (exit) => {
     const place = exit.bridge.across ? t('Across {road}', bridgeRoad(exit)) : t('Station side'),
       details = smallText(!sameSign && signSide(exit), exit.shut && t('May be shut'), nearbyPlaces([exit]));
-    return exitButton(exit, 'xe', `<span>${place}${details}</span>${liftMark([exit])}`);
+    return exitButton(exit, 'bridge-end', `<span>${place}${details}</span>${liftMark([exit])}`);
   };
-  return `<div class="xr two" data-ex="${first.key}">${letterButton(first)}<span><b>${title}</b>${ends.map(sideButton).join('')}</span></div>`;
+  return `<div class="exit-row bridge" data-exit="${first.key}">${letterButton(first)}<span><b>${title}</b>${ends.map(sideButton).join('')}</span></div>`;
 };
 const exitsRow = ({ exits, ends }) => {
   const [first] = exits,
@@ -97,7 +97,7 @@ const exitsRow = ({ exits, ends }) => {
     letters = exits.map(letterButton).join(''),
     details = smallText(name && route, exits.some((exit) => exit.shut) && t('May be shut'), nearbyPlaces(ends));
   return (
-    `<div class="xr" data-ex="${first.key}">${exits.length > 3 ? `<i class="ls">${letters}</i>` : letters}` +
+    `<div class="exit-row" data-exit="${first.key}">${exits.length > 3 ? `<i class="letters">${letters}</i>` : letters}` +
     `<span><b>${name || route}</b>${details}</span>${liftMark(exits)}</div>`
   );
 };
@@ -118,13 +118,13 @@ export function exitList(station) {
     } else rows.push({ side: first.side, tracksSide, exits: [first], ends: [...ends] });
   }
   if (!rows.length) return noExitNote(station);
-  return `<div class="xl">${rows.map((row) => row.html || exitsRow(row)).join('')}</div>`;
+  return `<div class="exit-list">${rows.map((row) => row.html || exitsRow(row)).join('')}</div>`;
 }
 
 const latLon = ({ x, z }) => encodeURIComponent(`${(12.9757 - z / 110640).toFixed(5)},${(77.5929 + x / 108480).toFixed(5)}`);
 export const googleMapsLink = (from, to, mode) => {
   const url = `https://www.google.com/maps/dir/?api=1&origin=${latLon(from)}&destination=${latLon(to)}&travelmode=${mode}`;
-  return `<a class="web" target="_blank" rel="noopener" href="${url}">${icons.web}${t('Open in Google Maps')}</a>`;
+  return `<a class="maps-link" target="_blank" rel="noopener" href="${url}">${icons.web}${t('Open in Google Maps')}</a>`;
 };
 export const accessMapsLink = (connection, place, leaving) => {
   const gate = planner.exit(connection.exit) || connection.station,

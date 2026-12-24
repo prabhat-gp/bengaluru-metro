@@ -57,9 +57,9 @@ export const pickWhenMode = (mode) => {
   setWhen(mode, now.day + Math.floor(time / DAY), time % DAY);
 };
 export const readWhenFields = () => {
-  const { value } = $('wt'),
+  const { value } = $('when-time'),
     [hours, mins] = value.split(':').map(Number);
-  setWhen(state.when?.by ? 'by' : 'at', +$('wd').value, value ? hours * 3600 + mins * 60 : planTime().t);
+  setWhen(state.when?.by ? 'by' : 'at', +$('when-day').value, value ? hours * 3600 + mins * 60 : planTime().t);
 };
 
 const choices = (attribute, options, chosen) =>
@@ -80,8 +80,8 @@ const whenFields = ({ day, t: time }) => {
     twoDigits = (n) => String(Math.floor(n)).padStart(2, '0'),
     value = `${twoDigits(time / 3600)}:${twoDigits((time / 60) % 60)}`;
   return (
-    `<div class="g"><select id="wd" aria-label="${t('Day')}">${options.join('')}</select>` +
-    `<input id="wt" type="time" aria-label="${t('Time')}" value="${value}"></div>`
+    `<div class="when-fields"><select id="when-day" aria-label="${t('Day')}">${options.join('')}</select>` +
+    `<input id="when-time" type="time" aria-label="${t('Time')}" value="${value}"></div>`
   );
 };
 export const whenHtml = () => {
@@ -93,11 +93,11 @@ export const whenHtml = () => {
       ['by', t('Arrive by')],
     ];
   const button =
-    `<button id="wb" class="chip" data-a="when" aria-expanded="${whenOpen}">` +
+    `<button id="when-button" class="chip" data-action="when" aria-expanded="${whenOpen}">` +
     `${icons.time}<span>${whenText()}</span>${icons.down}</button>`;
   if (!whenOpen) return button;
-  const group = `<div class="sg" role="group" aria-label="${t('Time')}">${choices('data-when', modes, mode)}</div>`;
-  return `${button}<div id="wp">${group}${when ? whenFields(when) : ''}</div>`;
+  const group = `<div class="choice" role="group" aria-label="${t('Time')}">${choices('data-when', modes, mode)}</div>`;
+  return `${button}<div id="when-options">${group}${when ? whenFields(when) : ''}</div>`;
 };
 
 let lightSince = 0;
@@ -109,7 +109,7 @@ export const setLight = (mode) => {
 export const lightTick = () => {
   if (!scene || scene.mode == 'auto' || performance.now() - lightSince < LIGHT_BACK * 1000) return;
   scene.mode = 'auto';
-  if (!$('pop').hidden) showTimePopup(true);
+  if (!$('time-popup').hidden) showTimePopup(true);
 };
 const popupHtml = () => {
   const { day, t: time } = cityTime(),
@@ -121,20 +121,20 @@ const popupHtml = () => {
       ['night', t('Night')],
     ];
   const slider =
-    `<input id="pr" type="range" min="0" max="1435" step="5" value="${Math.round(time / 300) * 5}"` +
+    `<input id="time-slider" type="range" min="0" max="1435" step="5" value="${Math.round(time / 300) * 5}"` +
     ` data-day="${Math.max(planner.now().day, day)}" aria-label="${t('Time in the city')}">`;
   const comesBack = t('The real light comes back by itself after 2 minutes.');
   return (
     `<div><small>${t('Time in the city')}</small>` +
-    `<p class="pt"><b class="n" id="pn">${clock(time)}</b><span>${dayName(day)}</span></p>${slider}</div>` +
-    `<div class="bs" id="plive"${state.when ? '' : ' hidden'}><button class="btn" data-a="live">${t('Back to now')}</button></div>` +
+    `<p class="time-head"><b class="digits" id="time-shown">${clock(time)}</b><span>${dayName(day)}</span></p>${slider}</div>` +
+    `<div class="buttons" id="time-live"${state.when ? '' : ' hidden'}><button class="btn" data-action="live">${t('Back to now')}</button></div>` +
     `<div><small>${t('Light')}</small>` +
-    `<div class="sg" role="group" aria-label="${t('Light')}" style="margin-top:5px">${choices('data-light', lights, light)}</div>` +
-    `${light == 'auto' ? '' : `<small class="ln2">${comesBack}</small>`}</div>`
+    `<div class="choice" role="group" aria-label="${t('Light')}" style="margin-top:5px">${choices('data-light', lights, light)}</div>` +
+    `${light == 'auto' ? '' : `<small class="light-note">${comesBack}</small>`}</div>`
   );
 };
 export const showTimePopup = (visible) => {
-  $('pop').hidden = !visible;
-  $('time').setAttribute('aria-expanded', visible);
-  if (visible) $('pop').innerHTML = popupHtml();
+  $('time-popup').hidden = !visible;
+  $('time-button').setAttribute('aria-expanded', visible);
+  if (visible) $('time-popup').innerHTML = popupHtml();
 };

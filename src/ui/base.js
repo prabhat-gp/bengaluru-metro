@@ -7,7 +7,8 @@ const upright = matchMedia('(max-width: 500px), (max-width: 760px) and (min-heig
 export const isPhone = () => upright.matches;
 export const isSideways = () => flatScreen.matches;
 export const isSmall = () => upright.matches || flatScreen.matches;
-export const safeInset = (side) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--in-' + side)) || 0;
+export const safeInset = (side) =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--inset-' + side)) || 0;
 
 // Buttons must stay the same elements, or a click that lands during a refresh is lost
 export function morph(to, html) {

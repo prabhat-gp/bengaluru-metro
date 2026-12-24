@@ -24,8 +24,8 @@ const section = (title, ...paragraphs) => `<div><h3>${title}</h3>${paragraphs.jo
 const p = (text, className) => `<p${className ? ` class="${className}"` : ''}>${text}</p>`;
 
 export const aboutHtml = () =>
-  `<div class="hd2"><h2>${t('About this app')}</h2>` +
-  `<button data-a="closeabout" aria-label="${t('Close')}">${icons.x}</button></div>` +
+  `<div class="dialog-head"><h2>${t('About this app')}</h2>` +
+  `<button data-action="closeAbout" aria-label="${t('Close')}">${icons.x}</button></div>` +
   section(
     t('How a trip is chosen'),
     p(
@@ -63,4 +63,4 @@ export const aboutHtml = () =>
       ),
     ),
   ) +
-  section(t('Sources'), p(credits(), 'm'));
+  section(t('Sources'), p(credits(), 'quiet'));

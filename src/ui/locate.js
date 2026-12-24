@@ -14,7 +14,7 @@ const keepPosition = ({ coords }) => {
 };
 export const showMe = () => {
   scene?.me(state.position);
-  $('loc').setAttribute('aria-pressed', Boolean(state.position));
+  $('locate').setAttribute('aria-pressed', Boolean(state.position));
 };
 const keepWatching = () => {
   const update = (fix) => {
@@ -50,9 +50,9 @@ export const whereAmI = async () => {
   scene.poke();
   const { view } = state,
     { touched } = scene;
-  $('loc').classList.add('wait');
+  $('locate').classList.add('waiting');
   const position = await locate();
-  $('loc').classList.remove('wait');
+  $('locate').classList.remove('waiting');
   if (position.problem) return showMessage(position.problem);
   if (state.view != view || scene.touched != touched) return; // looking at something else by now: the dot is enough
   scene.unfollow();

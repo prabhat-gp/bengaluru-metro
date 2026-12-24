@@ -52,9 +52,9 @@ const placeDetails = ({ name, type, station, metres, isFar, walk }) => {
 };
 const suggestionRow = (entry, index) => {
   const row = (mark, name, details) =>
-    `<button class="row" role="option" id="o${index}" data-i="${index}" aria-selected="${index == state.highlighted}">` +
+    `<button class="row" role="option" id="suggestion-${index}" data-suggestion="${index}" aria-selected="${index == state.highlighted}">` +
     `${mark}<span><b>${name}</b>${details ? `<small>${details}</small>` : ''}</span></button>`;
-  const iconMark = (name) => `<span class="ds">${icons[name]}</span>`;
+  const iconMark = (name) => `<span class="badges">${icons[name]}</span>`;
   if (entry.isMe) return row(iconMark('me'), t('Use my location'));
   if (entry.kind == 'place') return row(iconMark('pin'), esc(placeName(entry.name)), placeDetails(entry));
   return row(badges(entry.station.lines), esc(stationName(entry.station)), esc(stationDetails(entry.station)));
@@ -73,14 +73,14 @@ export function showSuggestions() {
   state.suggestions = query && !isUnchanged ? planner.search(query, isPhone() ? 6 : 7) : popularEntries(field);
   if (state.highlighted >= state.suggestions.length) state.highlighted = -1;
   const rows = state.suggestions.map(suggestionRow).join('');
-  $('out').innerHTML = rows
-    ? `<div class="list" role="listbox" id="sug" aria-label="${t('Suggestions')}">${rows}</div>`
+  $('page').innerHTML = rows
+    ? `<div class="list" role="listbox" id="suggestions" aria-label="${t('Suggestions')}">${rows}</div>`
     : `<p class="note">${t('Nothing found for “{q}”. Try a station or an area.', { q: esc(query) })}</p>`;
   for (const id of ['from', 'to']) {
     $(id).setAttribute('aria-expanded', id == field);
     $(id).removeAttribute('aria-activedescendant');
   }
-  if (state.highlighted >= 0) input.setAttribute('aria-activedescendant', 'o' + state.highlighted);
+  if (state.highlighted >= 0) input.setAttribute('aria-activedescendant', 'suggestion-' + state.highlighted);
 }
 
 export const setEnd = (field, end) => {
@@ -131,7 +131,7 @@ const moveHighlight = (step) => {
   else if (state.highlighted < 0) state.highlighted = step > 0 ? 0 : count - 1;
   else state.highlighted = (state.highlighted + step + count) % count;
   showSuggestions();
-  $('o' + state.highlighted)?.scrollIntoView({ block: 'nearest' });
+  $('suggestion-' + state.highlighted)?.scrollIntoView({ block: 'nearest' });
 };
 const confirmField = (field) => {
   const entry = state.suggestions[state.highlighted],
@@ -184,7 +184,7 @@ const makeField = (field) => {
       showView(state.result ? 'trip' : 'home');
     }
   });
-  $('x' + field).onclick = () => clearField(field);
+  $('clear-' + field).onclick = () => clearField(field);
 };
 
 export function makeSearch() {

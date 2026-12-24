@@ -39,7 +39,7 @@ readdirSync(new URL('src', root), { recursive: true })
   .filter((file) => file.endsWith('.js') && !file.startsWith('i18n'))
   .forEach(collectFrom);
 const html = readFileSync(new URL('index.html', root), 'utf8');
-for (const [, text] of html.matchAll(/data-[tlph]="([^"]+)"/g)) texts.add(text);
+for (const [, text] of html.matchAll(/data-(?:text|label|hint|placeholder)="([^"]+)"/g)) texts.add(text);
 
 const blanksOf = (text) => (text.match(/\{\w+\}/g) || []).sort().join();
 const futureNames = net.fut.flatMap(({ a, b, st }) => [a, b, ...st.map(([name]) => name)]),

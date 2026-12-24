@@ -27,7 +27,7 @@ const directionNames = (left, right, top, bottom) => {
   const { scale } = flatMap,
     { x, z } = MIDDLE,
     down = scale * 4,
-    name = (text, atX, atZ, anchor = 'middle') => label(text, atX, atZ, anchor, 'dir');
+    name = (text, atX, atZ, anchor = 'middle') => label(text, atX, atZ, anchor, 'direction');
   return (
     name(t('North'), x, top - 1500 + down) +
     name(t('South'), x, bottom + 2300 + down) +
@@ -47,12 +47,12 @@ const stationLabel = (station, rightEdge) => {
     name = stationName(station),
     isTight = station.x + scale * (18 + name.length * 7.5) > rightEdge, // no room to the right of it
     [dx, dz, anchor] = isTight ? [6, 20, 'end'] : [10, 4, 'start'];
-  return `<g data-of="${station.i}">${label(name, station.x + scale * dx, station.z + scale * dz, anchor)}</g>`;
+  return `<g data-name-of="${station.i}">${label(name, station.x + scale * dx, station.z + scale * dz, anchor)}</g>`;
 };
 
 const placeMap = (map) => {
   const size = { left: '', top: '', width: '', height: '' };
-  if (isPhone()) size.height = `${panelBox().top - 72 - safeInset('t')}px`;
+  if (isPhone()) size.height = `${panelBox().top - 72 - safeInset('top')}px`;
   else if (innerHeight > innerWidth) {
     const { left, right, top, bottom } = mapRoom(0, 20);
     Object.assign(size, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
@@ -62,7 +62,7 @@ const placeMap = (map) => {
 /** The map under the 3D city while that loads, and in place of it where 3D cannot run */
 export function drawFlatMap(networkOnly = flatMap.networkOnly) {
   const { district, lines } = network,
-    map = $('flat'),
+    map = $('flat-map'),
     xs = networkOnly ? stations.map(({ x }) => x) : district.filter((_, i) => i % 2 == 0),
     zs = networkOnly ? stations.map(({ z }) => z) : district.filter((_, i) => i % 2),
     margin = networkOnly ? 2600 : 3400;
@@ -78,18 +78,18 @@ export function drawFlatMap(networkOnly = flatMap.networkOnly) {
 
   const named = (isPhone() || !networkOnly ? NAMED : NAMED_WHEN_LARGE).map((id) => planner.byId[id]),
     lineHtml = ({ path, c }) =>
-      `<polyline points="${pointList(path)}" fill="none" stroke="${c}" stroke-width="${scale * 5}" stroke-linejoin="round" class="fl"/>`;
+      `<polyline points="${pointList(path)}" fill="none" stroke="${c}" stroke-width="${scale * 5}" stroke-linejoin="round" class="line"/>`;
   map.setAttribute('viewBox', `${x0} ${z0} ${width} ${height}`);
   map.innerHTML = [
     `<polygon points="${pointList(district)}" class="area" stroke-width="${scale * 1.6}"/>`,
     networkOnly ? '' : directionNames(left, right, top, bottom),
     ...Object.values(lines).map(lineHtml),
-    '<g id="fr"></g>', // the route
+    '<g id="flat-route"></g>', // the route
     ...stations.map(stationMark),
-    '<g id="ft"></g>', // trains
-    '<g id="fp"></g>', // start and destination
+    '<g id="flat-trains"></g>', // trains
+    '<g id="flat-ends"></g>', // start and destination
     ...named.map((station) => stationLabel(station, x0 + width)),
-    ...stations.map(({ i, x, z }) => circle(x, z, scale * 11, `data-stn="${i}" fill="#0000"`)),
+    ...stations.map(({ i, x, z }) => circle(x, z, scale * 11, `data-station="${i}" fill="#0000"`)),
   ].join('');
 }
 
@@ -138,8 +138,8 @@ const hideCrowdedNames = () => {
       return { left: x, right: x + width, top: y, bottom: y + height };
     },
     overlap = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
-    taken = [...$('fp').children].map(boxOf);
-  for (const name of $('flat').querySelectorAll('[data-of]')) {
+    taken = [...$('flat-ends').children].map(boxOf);
+  for (const name of $('flat-map').querySelectorAll('[data-name-of]')) {
     name.style.display = '';
     const box = boxOf(name);
     if (taken.some((other) => overlap(box, other))) name.style.display = 'none';
@@ -151,7 +151,7 @@ const shownFutureLines = () => {
   return state.view == 'future' ? network.fut.filter((line) => line.year <= state.futureYear) : [];
 };
 export function drawFlatRoute() {
-  const layer = $('fr');
+  const layer = $('flat-route');
   if (!layer || scene) return;
   const { scale } = flatMap,
     { view, result, direct, from, to } = state,
@@ -159,8 +159,8 @@ export function drawFlatRoute() {
     trip = isTrip && currentTrip(),
     station = view == 'station' && stations[state.stationIndex],
     places = isTrip && (result || direct) ? [from, to].filter((end) => end.isPlace) : [];
-  for (const line of $('flat').querySelectorAll('.fl')) line.setAttribute('opacity', trip ? 0.25 : 1);
-  $('fp').innerHTML = places.map(placeMark).join('');
+  for (const line of $('flat-map').querySelectorAll('.line')) line.setAttribute('opacity', trip ? 0.25 : 1);
+  $('flat-ends').innerHTML = places.map(placeMark).join('');
   hideCrowdedNames();
   const [access, egress] = isTrip && result ? tripEnds() : [];
   layer.innerHTML = [
@@ -172,7 +172,7 @@ export function drawFlatRoute() {
 }
 
 export function drawFlatTrains({ day, t: time }) {
-  const layer = $('ft');
+  const layer = $('flat-trains');
   if (!layer || scene) return;
   const { scale } = flatMap;
   const trainHtml = ({ run, offset }) => {

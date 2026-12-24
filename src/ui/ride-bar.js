@@ -7,8 +7,9 @@ import { accessMapsLink, exitList, exitName, exitSide, gateNote, noExitNote } fr
 import { changeText, platformPicture } from './platforms.js';
 import { endName } from './trip.js';
 
-const button = (action, label, isOutlined) => `<button class="btn${isOutlined ? ' o' : ''}" data-a="${action}">${label}</button>`;
-const controls = (...buttons) => `<div class="rc">${buttons.join('')}</div>`;
+const button = (action, label, isOutlined) =>
+  `<button class="btn${isOutlined ? ' secondary' : ''}" data-action="${action}">${label}</button>`;
+const controls = (...buttons) => `<div class="ride-buttons">${buttons.join('')}</div>`;
 const capital = (text) => text.replace(/^./, (letter) => letter.toUpperCase());
 
 const legProgress = ({ legIndex, stage }, leg, index, now) => {
@@ -28,27 +29,27 @@ const legHtml = (ride, leg, index, now) => {
       isPassed = progress >= share - 0.002 && (progress > 0 || ride.stage != 'in'),
       name = esc(stationName(station));
     return (
-      `<button class="dt${isEnd ? ' big' : ''}${isPassed ? ' ok' : ''}" style="left:${(share * 100).toFixed(1)}%"` +
-      ` data-go="${index},${position}" title="${name}" aria-label="${name}"></button>`
+      `<button class="stop${isEnd ? ' big' : ''}${isPassed ? ' passed' : ''}" style="left:${(share * 100).toFixed(1)}%"` +
+      ` data-stop="${index},${position}" title="${name}" aria-label="${name}"></button>`
     );
   };
   return (
-    (isFirst ? '' : `<span class="rw c${isChangingHere ? ' on' : ''}">${icons.change}</span>`) +
-    `<div class="rg" style="flex:${seconds};--c:${lineColour(leg.line)}"><i style="width:${(progress * 100).toFixed(1)}%"></i>` +
+    (isFirst ? '' : `<span class="walk-mark change${isChangingHere ? ' current' : ''}">${icons.change}</span>`) +
+    `<div class="leg" style="flex:${seconds};--colour:${lineColour(leg.line)}"><i style="width:${(progress * 100).toFixed(1)}%"></i>` +
     leg.stops.map(stopHtml).join('') +
-    (isFirst ? `<span class="nm a">${esc(stationName(leg.from))}</span>` : '') +
-    `<span class="nm ${isLast ? 'z' : 'c'}">${esc(stationName(leg.to))}</span></div>`
+    (isFirst ? `<span class="stop-name first">${esc(stationName(leg.from))}</span>` : '') +
+    `<span class="stop-name ${isLast ? 'last' : 'change'}">${esc(stationName(leg.to))}</span></div>`
   );
 };
 const stopsLine = (ride, now) => {
   const { trip, stage } = ride,
     stopCount = trip.legs.reduce((sum, leg) => sum + leg.stops.length, 0),
-    walkMark = (className) => `<span class="rw${className}">${icons.walk}</span>`;
+    walkMark = (className) => `<span class="walk-mark${className}">${icons.walk}</span>`;
   return (
-    `<div class="rl" style="--n:${stopCount}">` +
-    (state.from.isPlace ? walkMark(stage == 'in' ? ' on' : ' ok') : '') +
+    `<div class="stop-line" style="--stops:${stopCount}">` +
+    (state.from.isPlace ? walkMark(stage == 'in' ? ' current' : '') : '') +
     trip.legs.map((leg, index) => legHtml(ride, leg, index, now)).join('') +
-    `${state.to.isPlace ? walkMark(stage == 'out' ? ' on' : '') : ''}</div>`
+    `${state.to.isPlace ? walkMark(stage == 'out' ? ' current' : '') : ''}</div>`
   );
 };
 
@@ -69,14 +70,14 @@ const walkingIn = ({ trip, access }) => {
     text:
       commaList(minutes(access.minutes), entrance && exitName(entrance, true)) +
       `. ${t('Then platform {a} for the {line} to {place}, at {time}.', platform)}`,
-    side: controls(button('endride', t('End ride'), true), button('getin', t('Get on the train'))),
+    side: controls(button('endRide', t('End ride'), true), button('getIn', t('Get on the train'))),
   };
 };
 const arrived = ({ trip, egress }) => {
   const { station } = egress,
     { to } = state,
     caption = t('You’re at {place}', { place: esc(stationName(station)) }),
-    side = controls(button('ride', t('Ride again'), true), button('endride', t('Done')));
+    side = controls(button('ride', t('Ride again'), true), button('endRide', t('Done')));
   if (!to.isPlace) {
     const canChoose = planner.exitsOf(station.i).length > 1;
     return {
@@ -84,7 +85,7 @@ const arrived = ({ trip, egress }) => {
       title: t('You’ve arrived'),
       text: canChoose ? t('Which exit do you need?') : '',
       side,
-      extra: `<div class="rx">${exitList(station)}</div>`,
+      extra: `<div class="ride-exits">${exitList(station)}</div>`,
     };
   }
   const exit = planner.exit(egress.exit),
@@ -112,27 +113,27 @@ const changing = ({ trip, legIndex }) => {
     title: esc(stationName(leg.to)),
     text: changeText(leg, next),
     side:
-      `<div class="rp">${platformPicture(next.change, leg.exitPlatform, next.platform)}` +
-      `${controls(button('endride', t('End ride'), true), button('skip', t('Board now')))}</div>`,
+      `<div class="ride-platforms">${platformPicture(next.change, leg.exitPlatform, next.platform)}` +
+      `${controls(button('endRide', t('End ride'), true), button('skip', t('Board now')))}</div>`,
   };
 };
 
 const iconButton = (attributes, icon, label, className = '') =>
-  `<button class="rb${className}" ${attributes} title="${label}" aria-label="${label}">${icons[icon]}</button>`;
+  `<button class="round-button${className}" ${attributes} title="${label}" aria-label="${label}">${icons[icon]}</button>`;
 const rideControls = ({ paused, speed, driverView }) =>
   controls(
-    iconButton('data-a="pause"', paused ? 'play' : 'pause', paused ? t('Go on') : t('Pause')),
-    iconButton('data-a="skip"', 'next', t('Next stop')),
-    `<button class="rb n fl" data-a="speed" title="${t('Speed')}" aria-label="${t('Speed')}: ${speed}×">${speed}×</button>`,
+    iconButton('data-action="pause"', paused ? 'play' : 'pause', paused ? t('Go on') : t('Pause')),
+    iconButton('data-action="skip"', 'next', t('Next stop')),
+    `<button class="round-button digits floating" data-action="speed" title="${t('Speed')}" aria-label="${t('Speed')}: ${speed}×">${speed}×</button>`,
     driverView
-      ? iconButton('data-cab="0"', 'outside', t('Outside view'), ' fl')
-      : iconButton('data-cab="1"', 'cab', t('Driver’s view'), ' fl'),
-    iconButton('data-a="endride"', 'x', t('End ride')),
+      ? iconButton('data-cab="0"', 'outside', t('Outside view'), ' floating')
+      : iconButton('data-cab="1"', 'cab', t('Driver’s view'), ' floating'),
+    iconButton('data-action="endRide"', 'x', t('End ride')),
   );
 const getOffHere = (egress) => {
   const exit = state.to.isPlace && planner.exit(egress.exit),
-    letter = exit?.letter && `<span class="cx">${t('Exit')}<b>${esc(exit.letter)}</b></span> ${exitSide(exit)}`;
-  return `<span class="gt">${t('Get off here')}</span>${exit ? letter || `<b>${exitName(exit)}</b> ` : ''}`;
+    letter = exit?.letter && `<span class="exit-sign">${t('Exit')}<b>${esc(exit.letter)}</b></span> ${exitSide(exit)}`;
+  return `<span class="get-off">${t('Get off here')}</span>${exit ? letter || `<b>${exitName(exit)}</b> ` : ''}`;
 };
 const onTrain = (ride, now) => {
   const { trip, egress, legIndex } = ride,
@@ -156,7 +157,7 @@ const onTrain = (ride, now) => {
   ];
   return {
     caption: here ? t('Now at') : wait < 45 ? t('Next stop') : t('Next stop, {time}', { time: countdown(wait) }),
-    title: badge(leg.line, 'l') + esc(stationName(stop.station)),
+    title: badge(leg.line, 'large') + esc(stationName(stop.station)),
     text: isLastStop && !nextLeg ? getOffHere(egress) : details.filter(Boolean).join(' · '),
     side: rideControls(ride),
   };
@@ -168,8 +169,8 @@ export const rideHtml = () => {
     now = ride.now ?? ride.trip.legs[ride.legIndex].dep,
     { caption, title, text, note, side, extra = '' } = STAGES[ride.stage](ride, now);
   return (
-    `<div class="rt at-${ride.stage}"><div class="ri"><small>${caption}</small><h2>${title}</h2>` +
-    `${text ? `<p>${text}</p>` : ''}${note ? `<p class="gn">${note}</p>` : ''}</div>${side}</div>${extra}` +
+    `<div class="ride-main at-${ride.stage}"><div class="ride-text"><small>${caption}</small><h2>${title}</h2>` +
+    `${text ? `<p>${text}</p>` : ''}${note ? `<p class="gate-note">${note}</p>` : ''}</div>${side}</div>${extra}` +
     stopsLine(ride, now)
   );
 };

@@ -1,4 +1,4 @@
-/* The rupee sign from the Kannada file of the same typeface, which is loaded anyway: saves a file of 36 kB with only that sign in use.
+/* The rupee sign from the Kannada file of the same typeface, which is loaded anyway: saves a file of 36 kB.
    Has to come after the typeface itself. */
 @font-face {
   font-family: 'Anek Latin Variable';

@@ -30,19 +30,19 @@ const preferredLanguage = () => {
 const askToRetry = () =>
   new Promise((resolve) => {
     const showProblem = (isVisible) => {
-      for (const id of ['tabs', 'plan', 'load']) $(id).hidden = isVisible;
+      for (const id of ['tabs', 'form', 'loading']) $(id).hidden = isVisible;
     };
     const retry = () => {
       removeEventListener('online', retry);
       showProblem(false);
-      $('out').innerHTML = '';
+      $('page').innerHTML = '';
       resolve();
     };
     showProblem(true);
-    $('out').innerHTML =
+    $('page').innerHTML =
       `<p class="note" role="alert">${t('The timetable didn’t load. Check your connection.')}</p>` +
-      `<div class="bs"><button class="btn">${t('Try again')}</button></div>`;
-    $('out').querySelector('button').onclick = retry;
+      `<div class="buttons"><button class="btn">${t('Try again')}</button></div>`;
+    $('page').querySelector('button').onclick = retry;
     addEventListener('online', retry);
     raise('mid');
   });
@@ -97,7 +97,7 @@ const onPick = (pick) => {
 };
 // the city starts with the view of the flat map, so one fades into the other
 const matchFlatMap = (city) => {
-  const box = $('flat').getBoundingClientRect(),
+  const box = $('flat-map').getBoundingClientRect(),
     [x, z, width, height] = flatMap.box,
     scale = Math.max(width / box.width, height / box.height),
     { shiftX, shiftY } = city;
@@ -117,14 +117,14 @@ const keepCompass = (city) => {
     const heading = city.heading();
     if (Math.abs(heading - shown) < 0.004) return;
     shown = heading;
-    $('cmp').style.setProperty('--h', heading.toFixed(3) + 'rad');
+    $('compass').style.setProperty('--heading', heading.toFixed(3) + 'rad');
   };
 };
 const showCity = () => {
-  document.body.classList.add('city');
-  for (const id of ['ctl', 'cmp', 'loc']) $(id).hidden = false;
-  setTimeout(() => ($('flat').style.display = 'none'), 1000);
-  setTimeout(() => $('src').classList.add('fold'), 6500); // OpenStreetMap allows folding the credits after five seconds
+  document.body.classList.add('city-ready');
+  for (const id of ['zoom-buttons', 'compass', 'locate']) $(id).hidden = false;
+  setTimeout(() => ($('flat-map').style.display = 'none'), 1000);
+  setTimeout(() => $('credits').classList.add('folded'), 6500); // OpenStreetMap allows folding the credits after five seconds
 };
 const flyIntoCity = async (city) => {
   if (state.view != 'home') {
@@ -171,7 +171,7 @@ const stayFlat = (error) => {
   state.city = 'off';
   drawFlatMap(true);
   drawFlatRoute();
-  $('load').classList.add('x');
+  $('loading').classList.add('gone');
   showToast(t('Showing the flat map: 3D isn’t available here'));
 };
 setTimeout(async () => {

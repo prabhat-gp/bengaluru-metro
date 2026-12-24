@@ -15,8 +15,11 @@ const showClock = ({ day, t: time }) => {
   const count = planner.running(day, time).length,
     trains = count ? t(count == 1 ? '1 train' : '{n} trains', { n: count }) : t('no trains'),
     isOtherDay = (state.when || state.ride) && day != planner.now().day;
-  morph($('clock'), `<b class="n">${clock(time)}</b><span class="m n">${isOtherDay ? dayName(day) + ', ' : ''}${trains}</span>`);
-  $('now').hidden = !state.when || Boolean(state.ride);
+  morph(
+    $('clock'),
+    `<b class="digits">${clock(time)}</b><span class="quiet digits">${isOtherDay ? dayName(day) + ', ' : ''}${trains}</span>`,
+  );
+  $('back-to-now').hidden = !state.when || Boolean(state.ride);
 };
 const showDark = () => {
   const dark = scene.isNight;

@@ -52,15 +52,15 @@ const lengthText = (line) => t('{n} km', { n: line.km });
 const spanText = (line) => t('{a} to {b}', { a: esc(futureStationName(line.a)), b: esc(futureStationName(line.b)) });
 
 const openLineRow = ([id, line]) =>
-  `<div class="row no">${badge(id, 'l')}<span><b>${lineName(id)}</b></span>` +
-  `<span class="n yr">${stationCount(line.st.length)}</span></div>`;
+  `<div class="row static">${badge(id, 'large')}<span><b>${lineName(id)}</b></span>` +
+  `<span class="digits year">${stationCount(line.st.length)}</span></div>`;
 const futureLineRow = (line, index) =>
-  `<button class="row" data-fut="${index}">${badge(line.k, 'l')}<span><b>${spanText(line)}</b>` +
-  `<small class="n">${stationCount(line.n)}, ${lengthText(line)}</small></span>` +
-  `<span class="n yr">${openingText(line)}</span>${icons.chev}</button>`;
+  `<button class="row" data-future="${index}">${badge(line.k, 'large')}<span><b>${spanText(line)}</b>` +
+  `<small class="digits">${stationCount(line.n)}, ${lengthText(line)}</small></span>` +
+  `<span class="digits year">${openingText(line)}</span>${icons.chev}</button>`;
 export const futureListHtml = () => {
   const year = state.futureYear,
-    years = YEARS.map((y) => `<button data-y="${y}" aria-pressed="${y == year}">${yearName(y)}</button>`),
+    years = YEARS.map((y) => `<button data-year="${y}" aria-pressed="${y == year}">${yearName(y)}</button>`),
     openLines = Object.entries(network.lines),
     openCount = openLines.reduce((sum, [, line]) => sum + line.st.length, 0) - 3; // three stations are on two lines
   const rows = year
@@ -70,8 +70,8 @@ export const futureListHtml = () => {
       ? t('These are official targets. Dates have slipped before.')
       : t('{n} stations are open. Three of them join two lines.', { n: openCount });
   return (
-    `<h2>${t('Future lines')}</h2><div class="sg" data-peek role="group" aria-label="${t('Year')}">${years.join('')}</div>` +
-    `<div class="list">${rows.join('')}</div><p class="m">${note}</p>`
+    `<h2>${t('Future lines')}</h2><div class="choice" data-peek role="group" aria-label="${t('Year')}">${years.join('')}</div>` +
+    `<div class="list">${rows.join('')}</div><p class="quiet">${note}</p>`
   );
 };
 
@@ -80,17 +80,17 @@ const stagesHtml = (line) => {
   const items = names.map((name, i) => {
     const stage = i + 1,
       isNow = stage == line.stage,
-      className = stage < line.stage ? 'ok' : isNow ? 'on' : '';
+      className = stage < line.stage ? 'done' : isNow ? 'current' : '';
     return `<li class="${className}"${isNow ? ' aria-current="step"' : ''}><i></i>${name}</li>`;
   });
-  return `<ol class="stg" style="--c:${lineColour(line.k)}" aria-label="${t('How far it is')}">${items.join('')}</ol>`;
+  return `<ol class="stages" style="--colour:${lineColour(line.k)}" aria-label="${t('How far it is')}">${items.join('')}</ol>`;
 };
 const progressHtml = ({ k, done, asof }) => {
   if (!done) return '';
   const text = t('{n}% built, {date}', { n: done, date: dateText(asof) });
   return (
-    `<div class="dn"><div class="pb"><i style="width:${done}%;--c:${lineColour(k)}"></i></div>` +
-    `<small class="n">${text}</small></div>`
+    `<div><div class="progress"><i style="width:${done}%;--colour:${lineColour(k)}"></i></div>` +
+    `<small class="digits">${text}</small></div>`
   );
 };
 const otherLinesAt = (line, name) => {
@@ -105,15 +105,15 @@ export const futureLineHtml = () => {
     sources = SOURCES[line.news].map(([name, url]) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`);
   const stops = line.st.map(([name], i) => {
     const badges = [...otherLinesAt(line, name)].map((id) => badge(id));
-    return `<li><button data-fst="${i}"><span>${esc(futureStationName(name))}</span>${badges.join('')}</button></li>`;
+    return `<li><button data-future-station="${i}"><span>${esc(futureStationName(name))}</span>${badges.join('')}</button></li>`;
   });
   return (
-    pageHead(`<h2>${lineName(line.k)}</h2>`, `<p class="m">${spanText(line)}</p>`) +
-    `<div class="op" data-peek>${badge(line.k, 'l')}<p><small>${opening}</small><b>${openingText(line)}</b></p></div>` +
+    pageHead(`<h2>${lineName(line.k)}</h2>`, `<p class="quiet">${spanText(line)}</p>`) +
+    `<div class="opening" data-peek>${badge(line.k, 'large')}<p><small>${opening}</small><b>${openingText(line)}</b></p></div>` +
     stagesHtml(line) +
     progressHtml(line) +
     `<p>${news()[line.news]}</p><h3>${stationCount(line.n)}, ${lengthText(line)}</h3>` +
-    `<div class="ln" style="--c:${lineColour(line.k)}"><ol class="fu">${stops.join('')}</ol></div>` +
-    `<p class="m">${t('Sources')}: ${sources.join(', ')}</p>`
+    `<div class="line-stations" style="--colour:${lineColour(line.k)}"><ol class="planned">${stops.join('')}</ol></div>` +
+    `<p class="quiet">${t('Sources')}: ${sources.join(', ')}</p>`
   );
 };

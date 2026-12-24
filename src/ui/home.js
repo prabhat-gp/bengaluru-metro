@@ -26,19 +26,19 @@ const noTrainsNote = () => {
   const { day, t: time } = cityTime(),
     [first] = planner.runsOf(planner.serviceOf(time > LATE ? day + 1 : day)),
     text = t('No trains at this hour. The first ones start around {time}.', { time: clock(first.start) });
-  return `<p class="note">${text} <button data-a="rush" class="lt">${t('Show 5:30 pm')}</button></p>`;
+  return `<p class="note">${text} <button data-action="rushHour" class="text-button">${t('Show 5:30 pm')}</button></p>`;
 };
 const notesHtml = () =>
   (state.message ? `<p class="note" role="status">${esc(state.message)}</p>` : '') + (noTrainsNow() ? noTrainsNote() : '');
 const quickPicks = () =>
   QUICK_PICKS.map((id) => `<button class="chip" data-to="${id}">${esc(stationName(planner.byId[id]))}</button>`).join('');
-const aboutLink = () => `<div class="lk"><button data-a="about">${t('About this app')}</button></div>`;
+const aboutLink = () => `<div class="footer-link"><button data-action="about">${t('About this app')}</button></div>`;
 
 export const compactHomeHtml = () =>
-  `<div class="aq"><button data-a="ask">${icons.find}<span>${t('Where to?')}</span></button>` +
-  `<button data-a="askwhen" aria-label="${whenText()}">${icons.time}<span>${whenText(true)}</span></button></div>` +
+  `<div class="start-row"><button data-action="ask">${icons.find}<span>${t('Where to?')}</span></button>` +
+  `<button data-action="askWhen" aria-label="${whenText()}">${icons.time}<span>${whenText(true)}</span></button></div>` +
   notesHtml() +
-  `<div class="qk"><button class="chip" data-a="sample">${icons.play}${t('See a sample trip')}</button>` +
+  `<div class="quick-row"><button class="chip" data-action="sample">${icons.play}${t('See a sample trip')}</button>` +
   `${noTrainsNow() ? '' : quickPicks()}</div>`;
 
 export const homeHtml = () => {
@@ -46,7 +46,7 @@ export const homeHtml = () => {
   return (
     notesHtml() +
     (noTrainsNow() ? '' : `<div class="chips">${quickPicks()}</div>`) +
-    `<button class="ex" data-a="sample"><span class="eb">${icons.play}</span><span><b>${t('See a sample trip')}</b>` +
+    `<button class="tile" data-action="sample"><span class="letter-box">${icons.play}</span><span><b>${t('See a sample trip')}</b>` +
     `<small>${t('ISKCON Temple to Church Street, door to door')}</small></span>${icons.chev}</button>` +
     aboutLink()
   );
