@@ -27,6 +27,7 @@ export function makeCamera(K) {
       D = Math.hypot(dx, dz),
       w0 = a.d,
       w1 = b.d,
+      y1 = b.y,
       turn = wrap(b.a - a.a);
     let S, path;
     if (D < w0 * 0.02 + 1) {
@@ -36,8 +37,8 @@ export function makeCamera(K) {
       const r2 = RHO * RHO,
         b0 = (w1 * w1 - w0 * w0 + r2 * r2 * D * D) / (2 * w0 * r2 * D),
         b1 = (w1 * w1 - w0 * w0 - r2 * r2 * D * D) / (2 * w1 * r2 * D),
-        r0 = Math.log(Math.hypot(b0, 1) - b0),
-        r1 = Math.log(Math.hypot(b1, 1) - b1);
+        r0 = -Math.asinh(b0),
+        r1 = -Math.asinh(b1);
       S = (r1 - r0) / RHO;
       path = (t) => {
         const k = RHO * t * S + r0;
@@ -49,17 +50,19 @@ export function makeCamera(K) {
       b,
       t: 0,
       ms: T1,
+      off: { x: 0, y: 0, z: 0, a: 0 }, // see rebase
       // where the camera is, dt milliseconds later
       at(o) {
         let t = Math.max(0, Math.min(1, this.t / T1));
         t = t * t * t * (t * (t * 6 - 15) + 10);
-        const [u, d] = path(t);
-        o.x = a.x + dx * u;
-        o.z = a.z + dz * u;
+        const [u, d] = path(t),
+          { off } = this;
+        o.x = a.x + dx * u + off.x;
+        o.z = a.z + dz * u + off.z;
         o.d = d;
-        o.y = a.y + (b.y - a.y) * t;
+        o.y = a.y + (y1 - a.y) * t + off.y;
         o.p = Math.max(a.p + (b.p - a.p) * t, Math.min(minP(d), Math.max(a.p, b.p, minP(d) * 0.9)));
-        o.a = a.a + turn * t;
+        o.a = a.a + turn * t + off.a;
         return o;
       },
     };
@@ -78,22 +81,23 @@ export function makeCamera(K) {
     if (old && old.t < old.ms * 0.97) cs.fly.old = old;
     K.next = b.d < 9000 ? (cs.follow ? posOf(cs.follow) : b) : null;
   };
-  const A = {},
-    Bq = {};
+  // where a move has got to, dt seconds on. The move before it fades out, and so does the one before that
+  const stepOf = (f, dt) => {
+    f.t += dt * 1000;
+    const A = f.at((f.pos ||= {})),
+      k = f.old ? Math.min(1, f.t / Math.min(700, f.ms * 0.6)) : 1;
+    if (k < 1) {
+      const e = k * k * (3 - 2 * k),
+        B = stepOf(f.old, dt);
+      for (const q of ['x', 'z', 'y', 'p']) A[q] = B[q] + (A[q] - B[q]) * e;
+      A.d = B.d * Math.pow(A.d / B.d, e);
+      A.a = B.a + wrap(A.a - B.a) * e;
+    } else f.old = null;
+    return A;
+  };
   const flyStep = (dt) => {
     const f = cs.fly;
-    f.t += dt * 1000;
-    f.at(A);
-    const k = f.old ? Math.min(1, f.t / Math.min(700, f.ms * 0.6)) : 1;
-    if (k < 1) {
-      const e = k * k * (3 - 2 * k);
-      f.old.t += dt * 1000;
-      f.old.at(Bq);
-      for (const q of ['x', 'z', 'y', 'p']) A[q] = Bq[q] + (A[q] - Bq[q]) * e;
-      A.d = Bq.d * Math.pow(A.d / Bq.d, e);
-      A.a = Bq.a + wrap(A.a - Bq.a) * e;
-    } else f.old = null;
-    Object.assign(view, A);
+    Object.assign(view, stepOf(f, dt));
     if (f.t >= f.ms) {
       cs.fly = null;
       K.next = null;
@@ -145,6 +149,7 @@ export function makeCamera(K) {
     };
   const ptr = new Map();
   let moved = 0,
+    movedT = 0,
     tapT = 0;
   canvas.addEventListener('pointerdown', (e) => {
     ptr.set(e.pointerId, [e.clientX, e.clientY]);
@@ -177,6 +182,7 @@ export function makeCamera(K) {
         panBy(dx, dy);
         cs.vel = [cs.vel[0] * 0.5 + dx * 0.5, cs.vel[1] * 0.5 + dy * 0.5];
       }
+      movedT = performance.now();
     } else if (ptr.size == 2) {
       const o = [...ptr.values()].find((q) => q != p),
         a0 = Math.atan2(p[1] - o[1], p[0] - o[0]),
@@ -197,6 +203,7 @@ export function makeCamera(K) {
   });
   const upEv = (e) => {
     if (!ptr.delete(e.pointerId)) return;
+    if (performance.now() - movedT > 90) cs.vel = [0, 0]; // held still before letting go: the map stays where it is
     if (!ptr.size && moved < 5 && performance.now() - tapT < 500 && e.type == 'pointerup' && e.button == 0) {
       const b = canvas.getBoundingClientRect();
       cs.vel = [0, 0];
@@ -456,7 +463,7 @@ export function makeCamera(K) {
       tz += (o1.z - tz) * k;
       ty += (o1.y + 3 - ty) * k;
       ya = view.a + cs.follow.h;
-      cs.follow.ty = ty;
+      Object.assign(cs.follow, { tx, ty, tz });
       if (k >= 1) {
         view.x = tx;
         view.z = tz;
@@ -516,7 +523,7 @@ export function makeCamera(K) {
     const shot = cs.cut ? 1 : K.stops.on?.under && K.stops.k > 0.5 ? 2 : 0;
     if (cs.deep > 0.5 && cs.deepT && shot != cs.wasCut) cs.deep = 0.501;
     cs.wasCut = shot;
-    if (cs.deepT && cs.deep < 0.5 && (hop || (cs.cab > 0.5 && cs.follow.e < 0.7))) cs.deep = 0.5;
+    if (cs.deepT && cs.deep < 0.5 && (hop || (cs.cab > 0.5 && cs.follow?.e < 0.7))) cs.deep = 0.5;
     const was = cs.deep > 0.5;
     cs.deep = cs.deepT > cs.deep ? Math.min(1, cs.deep + dt / 0.5) : Math.max(cs.deepT, cs.deep - dt / 0.5);
     const inside = cs.deep > 0.5;
@@ -642,31 +649,40 @@ export function makeCamera(K) {
       at(l, s + dirOf(a.tr, t) * 60, o2);
       return Math.atan2(-(o2.x - o1.x), -(o2.z - o1.z));
     };
+  // the view counts from another point or direction: it goes on from the picture as it is, and so do the moves under way. f: the train followed until now
+  const rebase = (f, a) => {
+    const d = { x: (f?.tx ?? view.x) - view.x, y: (f?.ty ?? view.y) - view.y, z: (f?.tz ?? view.z) - view.z, a };
+    for (const k in d) view[k] += d[k];
+    view.a = wrap(view.a);
+    for (let q = cs.fly; q; q = q.old)
+      for (const k in d) {
+        q.off[k] += d[k];
+        q.b[k] += d[k];
+      }
+  };
   // keep: the same train under another trip, so the view does not turn. 1: at another time, 2: at this moment
   function follow(a, keep) {
-    const f = cs.follow,
-      h0 = f ? f.h || 0 : 0;
+    const f = cs.follow;
     cs.follow = { tr: a.tr, off: a.off };
     if (keep && f) {
       cs.follow.h = f.h;
-      cs.follow.e = 1;
+      cs.follow.e = keep == 1 ? 1 : f.e;
       cs.follow.seen = f.seen;
     } else {
       cs.follow.h = headingOf(a);
-      view.a = wrap(view.a + h0 - cs.follow.h);
+      rebase(f, (f?.h || 0) - cs.follow.h);
     }
     if (keep == 1) cs.jump = 1;
   }
   function unfollow() {
     if (!cs.follow) return;
-    view.a = wrap(view.a + (cs.follow.h || 0));
-    view.y = cs.follow.ty || 0;
+    rebase(cs.follow, cs.follow.h || 0);
     cs.follow = null;
     cs.cabin = 0;
   }
   const glide = (k) => {
     release();
-    goTo({ d: Math.max(45, Math.min(maxD(), view.d * k)) }, 420);
+    goTo({ y: view.y, d: Math.max(45, Math.min(maxD(), view.d * k)) }, 420);
     poke();
   };
   return {

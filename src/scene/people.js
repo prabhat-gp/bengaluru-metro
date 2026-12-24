@@ -455,7 +455,8 @@ export function makePeople(K) {
           // the last train that came in, and the next one
           let j = l.findIndex((a) => a[0] > t);
           if (j < 0) j = l.length;
-          const key = day + ',' + j;
+          const soon = !!l[j] && l[j][0] - t < 900, // people come to the platform a quarter of an hour before
+            key = day + ',' + j + soon;
           if (p.n != key) {
             p.n = key;
             p.list = [];

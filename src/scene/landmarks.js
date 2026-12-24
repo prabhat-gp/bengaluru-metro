@@ -10,7 +10,16 @@ export const ROOM = [
   [-125, 62, -342, -150], // High Court
   [-136, -66, -2572, -2496], // Bangalore Palace
 ];
-// their shadows, as boxes: [x, z, width, depth, direction, height]
+// Vidhana Soudha around its two courts, from its middle: [x, z, width, depth, height]
+const VS = [
+  [0, -50, 206, 24, 21],
+  [0, 48, 206, 24, 21],
+  [-98, -1, 26, 124, 23],
+  [98, -1, 26, 124, 23],
+  [0, 3, 56, 126, 26],
+  [0, 34, 21, 21, 54],
+];
+// their shadows, as boxes: [x, z, width, depth, direction, height]. The widest a box can be is 160 m: longer ones are made of several
 export const SHADE = [
   [-4532.8, -3771, 52, 72, 0, 16],
   [-4532.8, -3769, 30, 44, 0, 36],
@@ -25,8 +34,17 @@ export const SHADE = [
   [-29.7, -242.2, 17, 60, -0.8065, 15],
   [-92, -2524, 30, 74, 0.73, 12],
   [-76, -2557, 34, 40, 0.73, 12],
-  [-216, -443, 206, 110, 0.808, 22],
-];
+  ...VS.map(([x, z, w, d, h]) => {
+    const [c, s] = [Math.cos(-0.8076), Math.sin(-0.8076)];
+    return [-238 + x * c - z * s, -443 + x * s + z * c, w, d, -0.8076, h];
+  }),
+].flatMap(([x, z, w, d, a, h]) => {
+  const n = Math.ceil(w / 160);
+  return Array.from({ length: n }, (_, i) => {
+    const o = ((i + 0.5) / n - 0.5) * w;
+    return [x + o * Math.cos(a), z + o * Math.sin(a), w / n, d, a, h];
+  });
+});
 
 /* Buildings people know the city by. */
 export function makeLandmarks(K) {
@@ -307,8 +325,8 @@ export function makeLandmarks(K) {
     m.box(45, 7, 63, 0, 8.9, 1, white, NICHES, 3, 7);
     m.box(46, 0.8, 64, 0, 15.9, 1, cream, PLAIN, 4, 4, [0.36, 0.34, 0.29]);
     m.box(35, 8, 50, 0, 16.7, 2, white, NICHES, 2.6, 8);
+    m.vault(30, 19, 9.5, 0, 16.7 + 2, 2, glass, GLOW);
     for (const s of [-1, 1]) {
-      m.vault(30, 19, 9.5, 0, 16.7 + 2, 2 + s * 0, glass, GLOW);
       m.box(1, 6.4, 20, s * 17.7, 17, 2, glass, GLOW, 1.8, 3.2);
       m.box(20, 6.4, 1, 0, 17, 2 + s * 25.2, glass, GLOW, 1.8, 3.2);
     }

@@ -64,10 +64,11 @@ export function makeCore(canvas, data, plan, opt = {}) {
     tN: { value: TX.noise() },
     uMap: { value: 0 }, // 1 when seen from so high up that the city is drawn as a map
   };
-  const mats = [];
+  const mats = new Set();
   const mat = (vs, fs, o = {}, u = {}) => {
     const m = new T.ShaderMaterial({ uniforms: { ...U, ...u }, vertexShader: COMMON + vs, fragmentShader: COMMON + fs, ...o });
-    mats.push(m);
+    mats.add(m);
+    m.addEventListener('dispose', () => mats.delete(m));
     return m;
   };
   // painted straight onto the flat ground, in order, so nothing can flicker against it

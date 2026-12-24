@@ -520,7 +520,9 @@ export function makeTunnels(K) {
         v.uHead.value.set(...(on ? [me.hx, me.hy, me.hz] : [0, 0, 0]), on ? 1 : 0);
         if (on) {
           v.uGo.value.set(me.dx, -0.02, me.dz).normalize();
-          v.uTr.value.set(me.tail, me.len, me.dr, me.lane);
+          // the walls count in pieces of 10 m, which are not exactly 10 m long along the line
+          const { i, t } = at(LN[k], me.tail, {});
+          v.uTr.value.set((i + t) * STEP, me.len, me.dr, me.lane);
         }
       }
     },

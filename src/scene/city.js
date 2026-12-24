@@ -168,7 +168,9 @@ export function makeCity(K) {
       if (taken(x, z)) continue;
       (by.get(k) || by.set(k, []).get(k)).push(i);
     }
+    const big = (i) => a[i * 8 + 4] * a[i * 8 + 5] * a[i * 8 + 7]; // width, depth and height
     for (const [k, l] of by) {
+      l.sort((i, j) => big(j) - big(i)); // slow devices draw only the first part of each list
       const p = new Float32Array(l.length * 2),
         s = new Uint8Array(l.length * 4);
       l.forEach((i, j) => {
@@ -205,6 +207,7 @@ export function makeCity(K) {
     blocks = new Map(),
     cells = new Map(),
     queue = [];
+  const info = { near: 0, trees: 0, cells: 0, waiting: 0 }; // waiting: blocks that are needed and not there yet
   let busy = 0,
     tick = 0;
   // a block is four squares of 1 km. Its first 48 bytes say how many buildings, bytes of road and trees each of them has
@@ -222,16 +225,20 @@ export function makeCity(K) {
     }
   };
   const fetchBlock = async (name) => {
-    blocks.set(name, { t: tick, cells: [] });
+    const b = { t: tick, cells: [] },
+      stop = new AbortController(),
+      late = setTimeout(() => stop.abort(), 30000);
+    blocks.set(name, b);
     busy++;
     try {
-      const r = await fetch(K.file(`city/${name}.bin`));
+      const r = await fetch(K.file(`city/${name}.bin`), { signal: stop.signal });
       if (!r.ok) throw new Error(r.status);
       unpack(name, await r.arrayBuffer());
     } catch {
-      const b = blocks.get(name);
-      if (b) b.bad = 1; // no network: this square stays plain
+      b.bad = 1; // no network: this square stays plain for now
+      setTimeout(() => blocks.get(name) == b && blocks.delete(name), 10000);
     }
+    clearTimeout(late);
     busy--;
   };
   const build = (c) => {
@@ -374,9 +381,9 @@ export function makeCity(K) {
     nearT.needsUpdate = true;
     blocks.delete(name);
   };
-  // ask for the blocks around a point, closest first
+  // ask for the blocks around a point, closest first. Answers how many of them are still missing
   const want = (x, z, r) => {
-    tick++;
+    let coming = 0;
     const l = [],
       n = Math.ceil(r / 2000),
       cx = Math.floor(x / 2000),
@@ -390,20 +397,24 @@ export function makeCity(K) {
           k = i + '_' + j;
         if (q > r || !have.has(k)) continue;
         const b = blocks.get(k);
-        if (b) b.t = tick;
-        else l.push([q, k]);
+        if (b) {
+          b.t = tick;
+          if (b.cells.length < 4 && !b.bad) coming++;
+        } else l.push([q, k]);
       }
     l.sort((a, b) => a[0] - b[0]);
     for (const [, k] of l) {
       if (busy >= 3) break;
       fetchBlock(k);
     }
-    if (blocks.size > Q.keep) {
-      let old = null;
-      for (const [k, b] of blocks) if (b.cells.length && (!old || b.t < blocks.get(old).t)) old = k;
-      if (old && blocks.get(old).t < tick) drop(old);
-    }
-    return l.length;
+    return coming + l.length;
+  };
+  // more blocks than may be kept: the one that was not needed for the longest time goes. Never one that is needed now, or it would be fetched again at once
+  const tidy = () => {
+    if (blocks.size <= Q.keep) return;
+    let old = null;
+    for (const [k, b] of blocks) if (b.cells.length && b.t < tick && (!old || b.t < blocks.get(old).t)) old = k;
+    if (old) drop(old);
   };
 
   const cars = makeTraffic(K, cells);
@@ -412,7 +423,6 @@ export function makeCity(K) {
   const sph = new T.Sphere(),
     order = [];
   let wantT = 0;
-  const info = { near: 0, trees: 0, cells: 0, waiting: 0 };
   function update(fr, view, now, dt, still) {
     const { x: cx, y: cy, z: cz } = K.cam.position,
       F = K.focus;
@@ -423,12 +433,14 @@ export function makeCity(K) {
     }
     if (now - wantT > 180) {
       wantT = now;
+      tick++;
       info.waiting = 0;
       if (view.d < 9500) {
-        info.waiting = want(F.x, F.z, Math.min(Q.radius, Math.max(1500, view.d * 1.15)));
-        if (!info.waiting && view.d < 4000) want((F.x + cx) / 2, (F.z + cz) / 2, 1500);
+        info.waiting += want(F.x, F.z, Math.min(Q.radius, Math.max(1500, view.d * 1.15)));
+        if (view.d < 4000) info.waiting += want((F.x + cx) / 2, (F.z + cz) / 2, 1500);
       }
-      if (K.next) want(K.next.x, K.next.z, Math.min(Q.radius, 2200));
+      if (K.next && K.cs.fly) info.waiting += want(K.next.x, K.next.z, Math.min(Q.radius, 2200)); // not when a finger has stopped the flight
+      tidy();
     }
     const vis = (x, z, r) => {
       sph.center.set(x, 30, z);
@@ -441,7 +453,7 @@ export function makeCity(K) {
       f.b.visible = v && q < 42000;
       f.b.geometry.instanceCount = Q.low ? Math.ceil(f.n * 0.6) : f.n;
       f.s.visible = v && q < 7000 && U.uNight.value < 0.9;
-      f.s.geometry.instanceCount = f.n;
+      f.s.geometry.instanceCount = f.b.geometry.instanceCount;
     }
     order.length = 0;
     for (const e of cells.values()) {
@@ -461,7 +473,7 @@ export function makeCity(K) {
       const q = e.q;
       if (e.b) {
         const share = q < 700 ? 1 : Math.max(0.05, Math.pow(700 / q, 1.25)),
-          n = Math.min(bud, Math.ceil(e.nb * share));
+          n = Math.max(Math.min(bud, Math.ceil(e.nb * share)), Math.ceil(e.nb * 0.02));
         bud -= n;
         info.near += n;
         e.b.visible = n > 0;

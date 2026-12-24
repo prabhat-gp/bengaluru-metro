@@ -23,7 +23,8 @@ export function makeTrains(K) {
   });
 
   // when a train stands at stop number i of its trip: [comes in, leaves], in seconds after the start of the trip. It stands ready before the first one
-  const stopTimes = (p, i) => [i ? p.a[i] : Math.min(p.a[0], p.d[0] - 26), p.d[i] ?? p.a[i] + 26],
+  // and at the last one its doors close before it rolls away (the timetable has other numbers for the two ends)
+  const stopTimes = (p, i) => [i ? p.a[i] : p.d[0] - 26, i < p.a.length - 1 ? p.d[i] : p.a[i] + 26],
     // how far its doors are open, 0 to 1, and at which stop
     doors = (tr, t) => {
       const { p } = tr,
@@ -259,9 +260,10 @@ export function makeTrains(K) {
             : Math.max(0, Math.min(1, (q - 2600) / 1200)) *
               Math.max(0, Math.min(1, ((reach - q) / reach) * 3)) *
               (m && !yours ? Math.max(0, 1 - Math.abs(m) / 130) : 1); // on the turning track only from close by
-      // on: it can still be asked where it goes
-      drawn.push({ a, x: o1.x, y, z: o1.z, l, s, on: m <= 0 && (far > 0.3 || q < 3600) });
-      if (far > 0 && np < pill.n && !(cs.follow && view.d < 2000 && !mine && y < 0)) {
+      const dot = far > 0 && np < pill.n && !(cs.follow && view.d < 2000 && !mine && y < 0); // seen as a capsule
+      // on: it can still be asked where it goes, when it is to be seen
+      drawn.push({ a, x: o1.x, y, z: o1.z, l, s, on: m <= 0 && ((dot && far > 0.3) || (q < 3600 && y < MOUTH == !!inside)) });
+      if (dot) {
         soften(l, at(l, s + dr * 40, o2));
         const dx = o2.x - o1.x,
           dz = o2.z - o1.z,

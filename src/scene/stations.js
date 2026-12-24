@@ -257,7 +257,7 @@ export function makeStations(K) {
       links,
       ([a, b]) => {
         // the box is stretched from a to b, and leans when one end is lower: its walls stay upright
-        const L = Math.hypot(b[0] - a[0], b[2] - a[2]),
+        const L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1,
           [c, s] = [(b[0] - a[0]) / L, (b[2] - a[2]) / L];
         // prettier-ignore
         return M4.set(b[0] - a[0], 0, -s, (a[0] + b[0]) / 2, b[1] - a[1], 1, 0, (a[1] + b[1]) / 2, b[2] - a[2], 0, c, (a[2] + b[2]) / 2, 0, 0, 0, 1);

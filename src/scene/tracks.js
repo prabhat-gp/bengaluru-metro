@@ -189,11 +189,13 @@ export function makeTracks(K) {
       row.forEach((t, n) => {
         if (!t.includes('|')) return;
         const name = (q) =>
+            q &&
             Object.keys(LN).find(
               (k) => N.lines[k].st.includes(sIdx[id]) && { PURPLE: 'P', GREEN: 'G', YELLOW: 'Y', PINK: 'K' }[k] == q[0],
             ),
           a = name(row[n - 1]),
           b = name(row[n + 1]);
+        if (!a || !b) return; // a platform at the edge
         if (a == b) LN[a].isles.push(LN[a].st[sIdx[id]]);
         else shared.push([sIdx[id], a, b]);
       });
@@ -423,12 +425,13 @@ export function makeTracks(K) {
     }
     l.mouths = [];
     for (const [a, b] of runs(l, (i) => Math.min(l.y[i], l.y[i + 1]) > MOUTH && l.y[i] < 0.9, 1e9)) {
+      const down = l.y[b] < l.y[a],
+        j = down ? b : a,
+        f = l.p[down ? j + 1 : j - 1];
+      if (!f) continue; // the line itself ends here
       const g = segs(l, a, b),
         m = l.p[(a + b) >> 1],
-        down = l.y[b] < l.y[a],
-        j = down ? b : a,
         e = l.p[j],
-        f = l.p[down ? j + 1 : j - 1],
         q = Math.hypot(f[0] - e[0], f[1] - e[1]),
         u = {
           uAt: { value: new T.Vector3(e[0], l.y[j], e[1]) },

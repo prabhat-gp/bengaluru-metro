@@ -1,7 +1,11 @@
 /* The frame loop, and the governor that keeps the work per frame inside what this device can do: it measures what a frame costs and lowers or raises the level of detail. */
 export function makeLoop(K, frame) {
   const { R, Q, LEVELS, setLevel, size, small, canvas, cs, view } = K;
-  new ResizeObserver(size).observe(canvas);
+  // another size empties the picture: draw it again before it is shown
+  new ResizeObserver(() => {
+    size();
+    if (running && !document.hidden) frame(performance.now(), 0);
+  }).observe(canvas);
   const gl = R.getContext(),
     timer = () => gl.getExtension('EXT_disjoint_timer_query_webgl2');
   let tq = timer(),
@@ -36,11 +40,11 @@ export function makeLoop(K, frame) {
       easy = (tq ? t < budget * 0.36 : late < 0.04) && late < 0.15;
     gaps.length = gpu.length = cpu.length = 0;
     if (over) {
+      goodT = 0;
       if (Q.level < LEVELS.length - 1) {
         setLevel(Q.level + 1);
         size();
         holdT = now + 900;
-        goodT = 0;
         fail++;
       }
     } else if (easy && Q.level > (small ? 1 : 0)) {
@@ -74,27 +78,34 @@ export function makeLoop(K, frame) {
     const gap = last ? now - last : 33,
       dt = Math.min(0.1, gap / 1000);
     last = now;
+    // before the picture is drawn: another size empties it
+    if (gaps.length > 45) govern(now);
+    const count = !K.warming && gap < 400 && fps == Q.fps; // only frames at full pace say something about this device
     if (tq && query && !pending) {
       pending = query;
       query = null;
     }
     if (pending && gl.getQueryParameter(pending, gl.QUERY_RESULT_AVAILABLE)) {
-      if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) gpu.push(gl.getQueryParameter(pending, gl.QUERY_RESULT) / 1e6);
+      if (!gl.getParameter(tq.GPU_DISJOINT_EXT) && count) gpu.push(gl.getQueryParameter(pending, gl.QUERY_RESULT) / 1e6);
       gl.deleteQuery(pending);
       pending = null;
     }
     const m = tq && !pending ? gl.createQuery() : null;
     if (m) gl.beginQuery(tq.TIME_ELAPSED_EXT, m);
     const t0 = performance.now();
-    frame(now, dt);
-    cpu.push(performance.now() - t0);
-    if (m) {
-      gl.endQuery(tq.TIME_ELAPSED_EXT);
-      query = m;
+    try {
+      frame(now, dt);
+    } finally {
+      if (m) {
+        gl.endQuery(tq.TIME_ELAPSED_EXT);
+        query = m;
+      }
     }
     if (K.warming) gaps.length = gpu.length = cpu.length = 0;
-    else if (gap < 400 && fps == Q.fps) gaps.push(gap);
-    if (gaps.length > 45) govern(now);
+    else if (count) {
+      cpu.push(performance.now() - t0);
+      gaps.push(gap);
+    }
   }
 
   return {

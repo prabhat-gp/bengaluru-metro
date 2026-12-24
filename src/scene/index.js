@@ -103,11 +103,16 @@ export function makeScene(canvas, labelBox, data, plan, opt = {}) {
   R.setClearColor(new T.Color().setRGB(0.052, 0.055, 0.063, T.LinearSRGBColorSpace), 1);
 
   let frames = 0,
-    dark0 = false;
+    dark0 = false,
+    today = 0; // the day of the picture before, while the clock follows the real time
   function frame(now, dt, dry) {
     U.uTime.value = (now / 1000) % 4000;
-    if (clock.live) Object.assign(clock, plan.now(), { t: (Date.now() / 1000 + 19800) % 86400 });
-    else {
+    if (clock.live) {
+      Object.assign(clock, plan.now(), { t: (Date.now() / 1000 + 19800) % 86400 });
+      if (today && cs.follow) cs.follow.off += 86400 * (clock.day - today); // midnight: the train is still on yesterday's trip
+      today = clock.day;
+    } else {
+      today = 0;
       clock.t += dt * clock.speed * stops.pace();
       if (clock.t >= 86400) {
         clock.t -= 86400;
