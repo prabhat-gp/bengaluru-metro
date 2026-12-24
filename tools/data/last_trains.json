@@ -1,6 +1,6 @@
 {
  "source": "BMRCL's own timetable pictures on https://www.bmrc.co.in/metro-timings/, read on 22 Dec 2026. Pink Line: BMRCL press note of 13 Nov 2026 (Deccan Herald)",
- "why": "The timetable file leaves out the last train of a line when the gap between trains does not divide evenly, for example a train every 15 min from 22:01 to 22:45. build_net.py puts it back, tests/planner.mjs checks it",
+ "why": "The timetable file leaves out the last train of a line when the gap between trains does not divide evenly, for example a train every 15 min from 22:01 to 22:45. build_net.py puts it back, tests/timetable.test.js checks it",
  "columns": ["kind of day", "line", "from", "to", "first train", "last train", "minutes between the last trains"],
  "ends": [
   ["weekday", "PURPLE", "WHTM", "CLGA", "05:00", "22:45", 15], ["weekday", "PURPLE", "CLGA", "WHTM", "05:00", "23:05", 10],

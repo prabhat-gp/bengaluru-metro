@@ -1,117 +1,91 @@
-# Rebuilding the data
+# Data
 
-The site only reads the files in `public/data/`. These scripts make them. Nobody needs them to run or change the app itself.
+These scripts make the files in `public/data/`. You only need them for a new timetable, a line that opens, or a new map.
 
-Keep downloads in a folder outside the project (called WORK below); all of them together are about 500 MB.
-The scripts write `.js` files into a folder of your choice (called OUT below), and the finishing steps turn those into the small files the site loads.
+Below, WORK is a folder for downloads outside the project (about 500 MB in all), and OUT is an empty folder for results.
+The scripts need Python with overturemaps, pyarrow, shapely, numpy, pillow, tifffile and imagecodecs.
 
-## New timetable (the common case)
+## New timetable
 
-The current one is valid from 5 Dec 2026 to 5 Dec 2027.
+The current one is valid from 5 December 2026 to 5 December 2027.
 
-1. Download the newest feed from https://github.com/Vonter/bmrcl-gtfs and unzip it into `WORK/gtfs/`.
-   For the city buses do the same with https://github.com/Vonter/bmtc-gtfs (ODbL), into `WORK/bmtc/`.
-2. Bring `tools/data/last_trains.json` up to date: BMRCL's own first and last train at every end of a line, for each kind of day.
-   The feed is copied from BMRCL's timetable by volunteers and leaves out some last trains. `build_net.py` puts them back from this file.
-3. Copy `tools/data/ways.json`, `wikicoords.json` and `district.json` into `WORK/osm/`, and `pois.json` and `water.json` into `WORK/`.
-4. Make an empty folder OUT.
-5. Run these in this order. Each one adds to what the one before it wrote, so after a change run the rest again too.
-   - `python build_net.py WORK OUT`: lines, timetable, fares, platforms, exits with their signs, places, district outline.
-   - `python build_buses.py WORK OUT`: direct buses between places and stations, their stops, fares and roads.
-   - `python build_walks.py WORK OUT`: the best exit for every place and bus stop, and the walking lines.
-     It needs `WORK/ov/wide.parquet` (see below).
-6. Finish, from the project folder and in this order:
-   - `python3 tools/pack.py OUT public/data` turns the `.js` files into the ones the site loads.
-   - `python3 tools/build_future.py` puts the planned stations on the future lines and adds dates and progress.
-   - `python3 tools/build_exits.py public/data` moves exits that lie under an elevated station to its side.
-7. Test it. The parts don't depend on each other and can run at the same time. Update the four dates in the file first, so each kind of day is covered.
-   - `node tests/planner.mjs WORK/gtfs metro`: trains, changes, fares, boards, first and last trains, against a second, slower method and BMRCL's own times.
-   - `node tests/planner.mjs WORK/gtfs doors`: whole trips from door to door, trying every station with every way of getting there.
-   - `node tests/planner.mjs WORK/gtfs sense`: thousands of random trips at every hour, looking for silly answers such as a long auto ride where a train would do.
-   - `node tests/planner.mjs WORK/gtfs by`: trips to be there by a time: do they arrive in time, and could you leave later?
-   - `node tests/words.mjs` and `node tests/search.mjs`: every text and station name in Kannada and Hindi, and that search finds them.
-   - `node tests/exits.mjs`: one letter is one exit, nothing ends under the tracks, foot bridges and walks start and end where they should.
+1. Unzip the newest feeds: [bmrcl-gtfs](https://github.com/Vonter/bmrcl-gtfs) (metro) into `WORK/gtfs/` and [bmtc-gtfs](https://github.com/Vonter/bmtc-gtfs) (city buses) into `WORK/bmtc/`.
+2. Update `tools/data/last_trains.json` from [BMRCL's own timetable](https://www.bmrc.co.in/metro-timings/). The feed leaves out some last trains, and `build_net.py` puts them back from this file.
+3. Copy `ways.json`, `wikicoords.json` and `district.json` from `tools/data/` into `WORK/osm/`, and `pois.json` and `water.json` into `WORK/`.
+4. Run the scripts in this order. Each one adds to what the one before it wrote.
 
-   Each of them ends with an error (exit code 1) when something is wrong.
-   Put `SEED=5` in front for other trips, `N=90` for how many `doors` tries, `SECS=25` for how long `sense` and `by` run.
+   ```bash
+   python tools/build_net.py WORK OUT        # lines, timetable, fares, platforms, exits, places
+   python tools/build_buses.py WORK OUT      # direct buses between places and stations
+   python tools/build_walks.py WORK OUT      # the best exit for every place, and the way there (needs WORK/ov/wide.parquet, see below)
+   python tools/pack.py OUT public/data      # turns the results into the small files of the site
+   python tools/build_future.py              # future lines: stations, dates, progress
+   python tools/build_exits.py public/data   # moves exits that lie under an elevated station to its side
+   ```
 
-Running steps 6 again with the same input gives the same files, byte for byte.
+5. Compare the result with the feed: `GTFS=WORK/gtfs npm test`. `ROUNDS=10` in front tries ten times as many trips, `SEED=5` other ones.
 
-## When a new line opens
+The same input always gives the same files, byte for byte.
 
-- Add it in `build_net.py`: lines that are not open yet are listed there with their target year.
-- Where two lines meet, add the station to `CHANGE` in the same file: how the platforms lie from left to right, their floors,
-  and how many seconds a change takes. The trip steps, the small picture and the 3D view of the change all come from that.
-- Trains turn round behind the last station. `build_net.py` follows the real tracks there in `tools/data/ways.json` (`tail` in `net.json`),
-  or goes straight on where the map has none; `src/scene/turns.js` decides which train comes back as which.
-- Take it out of `build_future.py`. That file also holds the opening dates, the progress in percent and the pages they come from:
-  check those now and then. The planned stations are in `tools/data/osm_planned.json` (OpenStreetMap, 23 Dec 2026).
-- Names of new stations in Kannada and Hindi go into `src/i18n/kn.js` and `hi.js`; `node tests/words.mjs` says which are missing.
+## When a line opens
 
-## The drawn map
-
-`get_map.mjs` (how to run it is in the file) makes `map_shapes.json` from OpenStreetMap. Then:
-
-- `python3 tools/build_map.py map_shapes.json - public/data` draws parks, lakes, campuses and area names (`map.bin`, `names.json`).
-- `python3 tools/build_names.py public/data` adds Kannada and Hindi area names from the word list `tools/data/words_kn_hi.txt`. Always run it after the step before.
-
-## The city (rarely)
-
-| Step                                     | Command                                                                                                      | Source and licence                                                                                          |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| Buildings                                | `overturemaps download --bbox=77.445,12.80,77.785,13.078 -f geoparquet --type=building -o WORK/ov/b.parquet` | Overture Maps, ODbL                                                                                         |
-| Roads                                    | the same with `--type=segment -o WORK/ov/s.parquet`                                                          | Overture Maps, ODbL                                                                                         |
-| Roads of the whole district              | `overturemaps download --bbox=77.31,12.64,77.86,13.27 -f geoparquet --type=segment -o WORK/ov/wide.parquet`  | Overture Maps, ODbL                                                                                         |
-| Heights                                  | GHSL built-up height 2018, 100 m, tile R8_C26, unzipped into `WORK/ghsl/`                                    | European Commission JRC, CC BY 4.0                                                                          |
-| Satellite, only to see where it is green | in an empty folder TILES: `node get_satellite.mjs`, then `python build_ground.py TILES WORK`                 | Sentinel-2 cloudless 2016/2017 by EOX, CC BY 4.0                                                            |
-| Places and exit signs                    | `get_places.mjs` (how to run it is in the file) makes a new `pois.json`; copy it to `tools/data/`            | OpenStreetMap through OpenFreeMap, ODbL                                                                     |
-| More exit names and floor plans          | read by hand into `tools/data/exits.json`                                                                    | Bengawalk by Diagram Chasing, github.com/Vonter/bmrcl-station-app, MIT (`tools/data/bengawalk_LICENSE.txt`) |
-| Bake                                     | `python build_city.py WORK OUT`, after `build_net.py`, which leaves `WORK/net.json` for it                   |                                                                                                             |
-| Only the main roads of the wide map      | `python build_roads.py WORK OUT` changes just that part of `base.js`, in a few seconds                       |                                                                                                             |
-
-After any of these, finish with step 6 above.
-
-Python needs: overturemaps, pyarrow, shapely, numpy, pillow, tifffile, imagecodecs.
-The bake takes about 3 minutes the first time and about 2 afterwards, because it keeps `WORK/shapes.pkl`.
-`build_walks.py` does the same with `WORK/streets.pkl`, and `build_buses.py` with `WORK/buses.npz`. Delete them after downloading new data.
+- **Lines:** `build_net.py` lists the lines that are open, and the others with their target year.
+- **Changing trains:** add the station where two lines meet to `CHANGE` in `build_net.py`: the platforms and tracks from left to right, their floors, and the seconds a change takes. The steps of a trip, the picture of the platforms and the 3D view all come from that.
+- **Turning tracks:** `build_net.py` follows the real tracks behind the last station in `tools/data/ways.json`, or goes straight on where the map has none.
+- **Future lines:** take it out of `build_future.py`. This file also has the opening dates and the progress in percent, with the pages they come from.
+- **Names:** add the stations to `src/i18n/kn.js` and `hi.js`. `npm test` says which ones are missing.
 
 ## Exits
 
-Exit positions and wheelchair access come with the timetable, letters and signs from OpenStreetMap. `tools/data/exits.json` corrects both, station by station.
-After a change there: steps 3 to 7 above again. Corrections on openstreetmap.org reach the app through `get_places.mjs`.
+Positions and wheelchair access come with the timetable, letters and signs from OpenStreetMap. `tools/data/exits.json` corrects both, for 44 stations, checked by hand in December 2026:
 
-The timetable marks every door and lift of a foot bridge as an exit of its own, and leaves out where the bridge comes down on the other side of the road.
-`tools/data/exits.json` puts that right for 44 stations. It was checked by hand on 23 and 24 Dec 2026:
+| Key     | Meaning                                                                                                                    |
+| ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `drop`  | Exits to leave out: a letter, `""` for one without a letter, `"*"` for all, or a position                                  |
+| `set`   | Changes to an exit that is in the right place: `[[letter or position, { "letter": "C", "sign": "Jogupalya", "shut": 1 }]]` |
+| `exits` | Exits to add, with one or two `ends` where they reach the street                                                           |
 
-- `drop` lists the marks to leave out: a letter, `""` for one without a letter, `"*"` for all, or a position.
-- `set` changes an exit that is in the right place: `[[letter or position, {"letter": "C", "sign": "Jogupalya", "shut": 1}]]`, with only the parts that change.
-- `exits` is what is added.
+An end has `p`, the way from the door of the station (latitude, longitude). `over` is the road that the foot bridge crosses, `far` marks the end across it, `lift` an end with a lift, and `down` how many pieces at the end of `p` are stairs (1 if not given).
+`shut` marks a gate that is reported shut at times: the app says so, and only chooses it when it saves at least 15 m.
 
-`shut` marks a gate that is reported shut at times. The app then says "This gate may be shut", and the gate is only chosen when it saves at least 15 m (`SHUT` in `build_walks.py`).
-An exit has one or two `ends`, the places where it reaches the street. `p` is the way there, from the door of the station (latitude, longitude);
-`over` is the road the bridge goes over, `far` marks the end across it, `lift` an end with a lift, and `down` how many pieces at the end of `p` are stairs (1 if not said).
-The 3D view draws the bridges from this, and the walks start at their ends. Leave the letter out when no source gives it: the app then says where the exit is.
+A letter needs a source: best the official sign in a photo, then the official floor plan, then two sources that agree. Without one, leave it out: the app then says where the exit is. After a change, run steps 3 to 5 above.
 
-How sure a letter is, best first: the official sign in a photo, the official floor plan, two sources that agree, one source. When sources disagree, no letter is shown.
-Letters run clockwise around most stations, which helps to spot a wrong one. A lift to the street usually has a letter of its own.
+The best exit is the shortest walk along real streets, unless a sign names the place and that walk is at most 400 m longer.
 
-Still to find out, best on the spot:
+Still open, best checked on the spot:
 
-- No exits in any source: S.G. Palya, N.S. Palya, IIM Bilekahalli, Hulimavu (`tests/exits.mjs` lists them).
-- On a sign or plan, but nobody confirms they are open, so the app leaves them out: City Railway Station B (temple side), Banashankari C (Taluk side), Vijayanagar C,
-  Goraguntepalya D (Taj hotel side), Peenya A.
+- No exits in any source: S.G. Palya, N.S. Palya, IIM Bilekahalli, Hulimavu.
 - No letters: Beratena Agrahara, Kudlu Gate, Hebbagodi, Hosa Road, and the staircase of Chickpete on Arcot Srinivasachar Street.
+- On a sign or plan, but not confirmed as open and left out: City Railway Station B, Banashankari C, Vijayanagar C, Goraguntepalya D, Peenya A.
 - Reported shut at times: Trinity B, Banashankari B.
-- After 10 pm some stations keep only one gate open (BMRCL in 2018, passengers in November 2025). Which one is not published, so from 10 pm on the app says that the gate may be shut.
+- After 10 pm some stations keep only one gate open. Which one is not published, so the app says that the gate may be shut.
 
-The best exit is the shortest walk along real streets, except when a sign names the place and that walk is not over 400 m longer.
+## Map and city
 
-## How a trip is chosen
+Needed rarely. After a change to the city, run the last three commands of step 4 above.
 
-`src/core/planner.js` compares every pair of stations near both ends, with walking, a direct city bus or an auto on either side, and takes
-the one with the lowest cost in minutes: time, plus something for the price, walking, waiting and each change.
-The metro does the travelling. A bus or an auto may only cover about the distance from the door to the nearest station (`need` and `T.max` in `trip()`),
-so late in the evening the answer is the next train, not an auto across the city. When the nearest stations are so far away that the metro would not help, it says so (`none`).
-Until 2 am the trains of the evening before are looked at as well.
-The numbers to tune are together in that file, from `SPEED` on: road speed by the hour, auto fare, and what walking, a change or a rupee counts for.
-Road speeds are yearly averages (TomTom Traffic Index 2025), not live traffic.
+| Part            | How                                                                                                                                                 |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drawn map       | `get_map.mjs` makes `map_shapes.json`, then `python tools/build_map.py map_shapes.json - public/data` and `python tools/build_names.py public/data` |
+| Places, signs   | `get_places.mjs` makes a new `pois.json` for `tools/data/`                                                                                          |
+| Buildings       | `overturemaps download --bbox=77.445,12.80,77.785,13.078 -f geoparquet --type=building -o WORK/ov/b.parquet`                                        |
+| Roads           | the same with `--type=segment -o WORK/ov/s.parquet`                                                                                                 |
+| Wide roads      | `overturemaps download --bbox=77.31,12.64,77.86,13.27 -f geoparquet --type=segment -o WORK/ov/wide.parquet`                                         |
+| Heights         | GHSL built-up height 2018, 100 m, tile R8_C26, unzipped into `WORK/ghsl/`                                                                           |
+| Green areas     | `get_satellite.mjs` in an empty folder TILES, then `python tools/build_ground.py TILES WORK`                                                        |
+| The city itself | `python tools/build_city.py WORK OUT` after `build_net.py`, about 3 minutes. `python tools/build_roads.py WORK OUT` renews only the wide main roads |
+
+How to run the `get_*.mjs` scripts is written at the top of each. Results of slow steps stay in WORK as `shapes.pkl`, `streets.pkl` and `buses.npz`: delete them after downloading new data.
+
+## Sources and licences
+
+| Data                                  | Source                                                                                                          | Licence                            |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Metro timetable, fares, platforms     | BMRCL, through [bmrcl-gtfs](https://github.com/Vonter/bmrcl-gtfs)                                               | see there                          |
+| City buses                            | BMTC, through [bmtc-gtfs](https://github.com/Vonter/bmtc-gtfs)                                                  | ODbL                               |
+| Streets, places, exits, planned lines | [OpenStreetMap](https://www.openstreetmap.org/copyright), partly through [OpenFreeMap](https://openfreemap.org) | ODbL                               |
+| Exit names and floor plans            | [Bengawalk](https://github.com/Vonter/bmrcl-station-app) by Diagram Chasing                                     | MIT (`data/bengawalk_LICENSE.txt`) |
+| Buildings and roads                   | [Overture Maps](https://overturemaps.org), with Google Open Buildings and Microsoft building footprints         | ODbL, CC BY 4.0                    |
+| Heights of buildings                  | European Commission JRC, GHSL                                                                                   | CC BY 4.0                          |
+| Green areas                           | [Sentinel-2 cloudless](https://s2maps.eu) 2016/2017 by EOX                                                      | CC BY 4.0                          |
+| Road speeds                           | TomTom Traffic Index 2025                                                                                       | figures only                       |
