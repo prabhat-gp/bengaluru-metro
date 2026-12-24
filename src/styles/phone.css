@@ -167,33 +167,6 @@
   #credits {
     font-size: 11px;
   }
-  #credits.folded span {
-    display: none;
-  }
-  #credits.folded #credits-button {
-    display: grid;
-    place-items: center;
-    position: relative;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: var(--background);
-    color: var(--muted);
-    font:
-      italic 700 13px/1 Georgia,
-      serif;
-    text-shadow: none;
-  }
-  @supports (color: color-mix(in srgb, red, blue)) {
-    #credits.folded #credits-button {
-      background: color-mix(in srgb, var(--background) 82%, #0000);
-    }
-  }
-  #credits-button::after {
-    content: '';
-    position: absolute;
-    inset: -12px;
-  }
   .map-label {
     font-size: 12px;
     line-height: 16px;

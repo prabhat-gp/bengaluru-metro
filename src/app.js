@@ -97,11 +97,6 @@ const ACTIONS = {
   endRide: () => endRide(),
 
   about: showAbout,
-  sources: () => {
-    showAbout();
-    $('about-sources').open = true;
-    $('about-sources').scrollIntoView();
-  },
   closeAbout: () => $('about').close(),
 };
 

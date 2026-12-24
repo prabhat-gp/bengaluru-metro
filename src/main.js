@@ -124,7 +124,6 @@ const showCity = () => {
   document.body.classList.add('city-ready');
   for (const id of ['zoom-buttons', 'compass', 'locate']) $(id).hidden = false;
   setTimeout(() => ($('flat-map').style.display = 'none'), 1000);
-  setTimeout(() => $('credits').classList.add('folded'), 6500); // OpenStreetMap allows folding the credits after five seconds
 };
 const flyIntoCity = async (city) => {
   if (state.view != 'home') {

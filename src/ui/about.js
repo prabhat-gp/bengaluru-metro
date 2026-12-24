@@ -21,8 +21,7 @@ const credits = () =>
 
 const p = (text) => `<p>${text}</p>`;
 const fact = (icon, title, text) => `<li>${icons[icon]}<div><b>${title}</b>${p(text)}</div></li>`;
-const fold = (id, title, ...paragraphs) =>
-  `<details id="${id}"><summary>${title}${icons.down}</summary>${paragraphs.map(p).join('')}</details>`;
+const fold = (title, ...paragraphs) => `<details><summary>${title}${icons.down}</summary>${paragraphs.map(p).join('')}</details>`;
 
 export const aboutHtml = () =>
   `<div class="dialog-head"><h2>${t('About this app')}</h2>` +
@@ -43,14 +42,12 @@ export const aboutHtml = () =>
   ) +
   '</ul><div class="folds">' +
   fold(
-    'about-trips',
     t('How a trip is chosen'),
     t(
       'Every station near both ends is compared, over one, two or more lines. The best mix of time, price, walking and changes comes first, and other good ways are listed under it. A bus or an auto only covers the way between a station and your door.',
     ),
   ) +
   fold(
-    'about-estimates',
     t('What is estimated'),
     t(
       'Changing trains is counted as 3 minutes, 4 at Majestic, or 1 on the same platform. Getting between the street and the platform is counted as 2.',
@@ -61,7 +58,6 @@ export const aboutHtml = () =>
     ),
   ) +
   fold(
-    'about-sources',
     t('Sources'),
     t(
       'Trains, fares, platforms and first and last trains come from the published metro timetable. Streets, buildings, lakes, lines and station exits come from open map data.',

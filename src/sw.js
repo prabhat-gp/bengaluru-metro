@@ -6,8 +6,11 @@ const PREFIX = 'metro3d-',
   SLOW_NETWORK = 2500; // milliseconds
 
 const keepApp = async () => (await caches.open(APP)).addAll(FILES);
+// all but the version before this one: a page that is still open may need its files
 const dropOldVersions = async () => {
-  for (const name of await caches.keys()) if (name.startsWith(PREFIX) && name != APP && name != CITY) await caches.delete(name);
+  const old = (await caches.keys()).filter((name) => name.startsWith(PREFIX) && name != APP && name != CITY),
+    before = old.findLast((name) => name.startsWith(`${PREFIX}app-`));
+  await Promise.all(old.filter((name) => name != before).map((name) => caches.delete(name)));
   await self.clients.claim();
 };
 
@@ -29,7 +32,8 @@ const isPage = (response) => Boolean(response.headers.get('content-type')?.inclu
 /** Files with a version in their address never change, so each is loaded only once */
 const fileFor = async (request, cacheName, event) => {
   const cache = await caches.open(cacheName),
-    kept = await cache.match(request, { ignoreVary: true });
+    options = { ignoreVary: true },
+    kept = (await cache.match(request, options)) ?? (await caches.match(request, options));
   if (kept && !isPage(kept)) return kept;
   const response = await fetch(request);
   if (response.ok && !isPage(response)) event.waitUntil(cache.put(request, response.clone()).catch(() => {})); // no space left
@@ -41,8 +45,8 @@ const cacheFor = ({ origin, pathname, search }) => {
   return search.startsWith('?v=') || pathname.includes('/assets/') ? APP : null;
 };
 
-self.addEventListener('install', (event) => event.waitUntil(keepApp()));
-// no skipWaiting: an open page must never get files of another version
+// takes over at once. An open page keeps getting its own files, as every address has its version in it
+self.addEventListener('install', (event) => event.waitUntil(keepApp().then(() => self.skipWaiting())));
 self.addEventListener('activate', (event) => event.waitUntil(dropOldVersions()));
 self.addEventListener('fetch', (event) => {
   const { request } = event,
