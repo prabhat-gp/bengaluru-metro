@@ -4,6 +4,8 @@ import { floats } from '../geometry.js';
 import { BROKEN, PLAIN, ROUTE, makeBands } from './bands.js';
 import outsideVertex from '../shaders/outside.vert.glsl?raw';
 import outsideFragment from '../shaders/outside.frag.glsl?raw';
+import screenVertex from '../shaders/screen.vert.glsl?raw';
+import veilFragment from '../shaders/veil.frag.glsl?raw';
 import edgeFragment from '../shaders/district-edge.frag.glsl?raw';
 import footFragment from '../shaders/path-on-foot.frag.glsl?raw';
 import roadFragment from '../shaders/path-by-road.frag.glsl?raw';
@@ -17,6 +19,7 @@ import markFragment from '../shaders/station-mark.frag.glsl?raw';
 
 const LINE_HEIGHT = 12, // metres above the ground
   ROUTE_HEIGHT = 14,
+  VEIL = 0.62, // how much of the city fades behind a route
   MOST_MARKS = 220,
   DARK = [0.07, 0.08, 0.11],
   // the way to and from the metro, and to another platform. step: metres between points, opacity: where something hides it
@@ -59,11 +62,25 @@ export function makeOverlay(world) {
       return bands.add(points, { colour: lineColours[line], height: ROUTE_HEIGHT, kind: ROUTE, order: 41, farPoints });
     });
   };
+  // over the city and the other lines, below the route
+  const uVeil = { value: 0 },
+    veil = addMesh(
+      new THREE.PlaneGeometry(2, 2),
+      makeMaterial(screenVertex, veilFragment, groundPaint, { uOpacity: uVeil }),
+      40.5,
+    );
+  let veilShare = 0;
+  const drawVeil = (share, dt) => {
+    veilShare += ((shown.route.length ? 1 : 0) - veilShare) * Math.min(1, dt * 6);
+    uVeil.value = VEIL * veilShare * share;
+    veil.visible = uVeil.value > 0.004;
+    shown.isFocused = shown.route.length > 0 && share > 0.3;
+  };
   // share: 0 close by, where the tracks themselves are to be seen, to 1 far away
   const drawLines = (share) => {
     const opacity = Math.min(1, share * 3.2);
-    for (const line of lines) line.draw(1.2 + 3.2 * share, opacity * (shown.route.length ? 0.26 : 1), share > 0);
-    for (const leg of shown.route) leg.draw(2 + 4 * share, opacity, share > 0);
+    for (const line of lines) line.draw(1.2 + 3.2 * share, opacity * (shown.route.length ? 0.5 : 1), share > 0);
+    for (const leg of shown.route) leg.draw(2 + 4.8 * share, opacity, share > 0);
     futureLines.forEach((line, index) => line.draw(3.5, 1, isFutureShown(index)));
   };
 
@@ -239,8 +256,9 @@ export function makeOverlay(world) {
     uPixelRatio.value = quality.pixelRatio;
   };
 
-  const draw = () => {
+  const draw = (dt) => {
     const share = clamp((view.d - 1100) / 2400);
+    drawVeil(share, dt);
     drawLines(share);
     drawDistrict();
     if (paths.length) uDotSpacing.value = 17 * 2 ** Math.round(Math.log2(Math.max(0.2, pixelSize.value * view.d)));

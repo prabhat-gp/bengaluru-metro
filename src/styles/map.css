@@ -139,6 +139,13 @@ body:not(.city-ready) #view,
   font-weight: 700;
   color: var(--label-sight);
 }
+/* a route is chosen: other names step back */
+.map-label:is(.area, .water, .green, .sight, .direction) {
+  transition: opacity 0.3s;
+}
+.focused .map-label:is(.area, .water, .green, .sight, .direction) {
+  opacity: 0.35;
+}
 .map-sign {
   position: absolute;
   left: 0;

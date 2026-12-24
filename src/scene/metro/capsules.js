@@ -35,7 +35,7 @@ export function makeCapsules({ makeMaterial, addMesh, groundPaint, resolution, i
         length = Math.hypot(dx, dz) || 1,
         hasRoute = shown.route.length > 0,
         size = (isYours ? 1.3 : hasRoute ? 0.7 : 0.95) * clamp(1.3 - view.d / 95000, 0.62, 1) * (isSmall ? 1.15 : 1),
-        strength = hasRoute && !isYours ? (shown.routeLines.has(track.line) ? 0.75 : 0.3) : 1,
+        strength = hasRoute && !isYours ? (shown.routeLines.has(track.line) ? 0.6 : 0.16) : 1,
         { r, g, b } = track.colour,
         at = count++ * 4;
       places.array.set([from.x, HEIGHT, from.z, size], at);

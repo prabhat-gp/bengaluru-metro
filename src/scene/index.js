@@ -54,7 +54,16 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     view = { x: 0, y: 0, z: 0, d: 6000, p: 0.5, a: 0.6 },
     rig = newRig(),
     // what is marked on the map. only: just these stations. route: its bands. exit: the one to take. tripRuns: the trains of this trip
-    shown = { marked: new Set(), only: null, futureYear: 0, route: [], routeLines: new Set(), exit: null, tripRuns: new Set() },
+    shown = {
+      marked: new Set(),
+      only: null,
+      futureYear: 0,
+      route: [],
+      routeLines: new Set(),
+      exit: null,
+      tripRuns: new Set(),
+      isFocused: false,
+    },
     on = {}; // the app puts its own functions here: land, avoid, pick, move, frame
   Object.assign(world, { fileUrl, clock, view, rig, shown, on });
 
@@ -120,7 +129,8 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     }
     trains.draw(isBelow);
     people.update();
-    overlay.draw();
+    overlay.draw(dt);
+    labelBox.classList.toggle('focused', shown.isFocused && !isBelow);
     labelBox.classList.toggle('night', uniforms.uNight.value > 0.45 || isBelow);
     labels.draw(now, isBelow);
     backdrop.visible = isBelow && rig.cutaway;

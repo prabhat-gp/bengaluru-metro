@@ -24,23 +24,28 @@ export default {
     West: 'पश्चिम',
     Close: 'बंद करें',
     // about
+    'Plan a metro trip in Bengaluru and see it in 3D: which train, which platform, where to change and which exit to take.':
+      'बेंगलुरु में मेट्रो यात्रा की योजना बनाएँ और उसे 3D में देखें: कौन सी ट्रेन, कौन सा प्लेटफ़ॉर्म, कहाँ बदलना है और किस निकास से निकलना है।',
+    'Trains follow the timetable': 'ट्रेनें समय-सारणी से चलती हैं',
+    'They are not tracked live. BMRCL shares no live positions, so a late train doesn’t show here.':
+      'यह लाइव ट्रैकिंग नहीं है। BMRCL ट्रेनों की लाइव जगह साझा नहीं करता, इसलिए देर से चल रही ट्रेन यहाँ पता नहीं चलती।',
+    'Exits come from maps and station signs': 'निकास नक्शों और स्टेशन के बोर्ड से लिए गए हैं',
+    'A closed exit would not be known here.': 'बंद निकास की जानकारी यहाँ नहीं होगी।',
+    'Your location stays on your device': 'आपकी जगह आपके डिवाइस पर ही रहती है',
+    'It is only passed on if you open your way in Google Maps.': 'वह तभी बाहर जाती है जब आप अपना रास्ता Google Maps में खोलते हैं।',
+    'Works without internet after the first visit': 'पहली बार खोलने के बाद बिना इंटरनेट भी चलता है',
+    'The best exit is the one with the shortest walk on the map, unless a sign names your place.':
+      'सबसे अच्छा निकास वह है जहाँ से नक्शे पर सबसे कम चलना पड़े, या जिसके बोर्ड पर आपकी जगह का नाम हो।',
     'How a trip is chosen': 'यात्रा कैसे चुनी जाती है',
     'Every station near both ends is compared, over one, two or more lines. The best mix of time, price, walking and changes comes first, and other good ways are listed under it. A bus or an auto only covers the way between a station and your door.':
       'दोनों सिरों के पास के सभी स्टेशनों की तुलना होती है, एक, दो या ज़्यादा लाइनों से। समय, किराया, पैदल चलना और ट्रेन बदलना, सब मिलाकर जो सबसे अच्छा है वह पहले आता है। बाकी अच्छे रास्ते उसके नीचे हैं। बस या ऑटो सिर्फ़ स्टेशन और आपकी जगह के बीच के लिए है।',
-    'This runs on your device. Your location and your trips are not sent anywhere.':
-      'यह आपके डिवाइस पर ही चलता है। आपकी जगह और यात्राएँ कहीं नहीं भेजी जातीं।',
     'For a bigger map on a phone, open the Share menu of the browser and choose “Add to Home Screen”.':
       'फ़ोन पर बड़ा नक्शा देखने के लिए ब्राउज़र का शेयर मेन्यू खोलें और “होम स्क्रीन में जोड़ें” चुनें।',
-    'What is real': 'क्या असली है',
     'Trains, fares, platforms and first and last trains come from the published metro timetable. Streets, buildings, lakes, lines and station exits come from open map data.':
       'ट्रेनें, किराया, प्लेटफ़ॉर्म, पहली और आखिरी ट्रेन मेट्रो की प्रकाशित समय-सारणी से हैं। सड़कें, इमारतें, झीलें, लाइनें और स्टेशन के निकास खुले नक्शे के डेटा से हैं।',
-    'Trains move by that timetable, not by live tracking. There is no public feed of real positions.':
-      'ट्रेनें उसी समय-सारणी से चलती हैं, लाइव ट्रैकिंग से नहीं। ट्रेनों की असली जगह की कोई सार्वजनिक जानकारी नहीं मिलती।',
     'What is estimated': 'क्या अनुमान है',
     'Changing trains is counted as 3 minutes, 4 at Majestic, or 1 on the same platform. Getting between the street and the platform is counted as 2.':
       'ट्रेन बदलने के 3 मिनट गिने जाते हैं, मैजेस्टिक पर 4, और उसी प्लेटफ़ॉर्म पर 1। सड़क और प्लेटफ़ॉर्म के बीच 2 मिनट।',
-    'The best exit is the one with the shortest walk on the map, unless a sign names your place. A closed exit would not be known here.':
-      'सबसे अच्छा निकास वह है जहाँ से नक्शे पर सबसे कम चलना पड़े, या जिसके बोर्ड पर आपकी जगह का नाम हो। बंद निकास की जानकारी यहाँ नहीं होगी।',
     'Bus and auto times are averages for the hour, and auto fares follow the official rate. Building heights, wall colours, trees, street traffic and the people on the platforms are made up to look right. Opening years of new lines are official targets.':
       'बस और ऑटो के समय उस घंटे का औसत हैं, और ऑटो का किराया सरकारी दर से है। इमारतों की ऊँचाई, दीवारों के रंग, पेड़, सड़क की गाड़ियाँ और प्लेटफ़ॉर्म के लोग सिर्फ़ दिखाने के लिए बनाए गए हैं। नई लाइनों के साल सरकारी लक्ष्य हैं।',
     Sources: 'स्रोत',
@@ -135,6 +140,9 @@ export default {
     'How far it is': 'काम कहाँ तक पहुँचा',
     '{n}% built, {date}': '{n}% बन चुका, {date}',
     // my location
+    'Tap Allow when the browser asks for your location.': 'जब ब्राउज़र आपकी जगह पूछे तो अनुमति दें (Allow) दबाएँ।',
+    'Your device couldn’t find where you are. Turn on location for this browser in its settings, or choose a starting station.':
+      'आपके डिवाइस को आपकी जगह नहीं मिली। सेटिंग्स में इस ब्राउज़र के लिए लोकेशन चालू करें, या शुरुआत का स्टेशन चुनें।',
     'Your location isn’t available. Choose a starting station.': 'आपकी जगह नहीं मिली। शुरुआत का स्टेशन चुनें।',
     'You seem to be outside Bengaluru. Choose a starting station.': 'लगता है आप बेंगलुरु से बाहर हैं। शुरुआत का स्टेशन चुनें।',
     'This site may not use your location. Allow it in the browser, or choose a starting station.':

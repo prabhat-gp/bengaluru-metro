@@ -24,23 +24,28 @@ export default {
     West: 'ಪಶ್ಚಿಮ',
     Close: 'ಮುಚ್ಚಿ',
     // about
+    'Plan a metro trip in Bengaluru and see it in 3D: which train, which platform, where to change and which exit to take.':
+      'ಬೆಂಗಳೂರಿನಲ್ಲಿ ಮೆಟ್ರೊ ಪ್ರಯಾಣವನ್ನು ಯೋಜಿಸಿ, 3D ಯಲ್ಲಿ ನೋಡಿ: ಯಾವ ರೈಲು, ಯಾವ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್, ಎಲ್ಲಿ ಬದಲಿಸಬೇಕು, ಯಾವ ನಿರ್ಗಮನ.',
+    'Trains follow the timetable': 'ರೈಲುಗಳು ವೇಳಾಪಟ್ಟಿಯಂತೆ ಚಲಿಸುತ್ತವೆ',
+    'They are not tracked live. BMRCL shares no live positions, so a late train doesn’t show here.':
+      'ಇದು ನೇರ ಮಾಹಿತಿ ಅಲ್ಲ. ರೈಲುಗಳು ಈಗ ಎಲ್ಲಿವೆ ಎಂಬುದನ್ನು BMRCL ಹಂಚಿಕೊಳ್ಳುವುದಿಲ್ಲ, ಆದ್ದರಿಂದ ತಡವಾದ ರೈಲು ಇಲ್ಲಿ ತಿಳಿಯುವುದಿಲ್ಲ.',
+    'Exits come from maps and station signs': 'ನಿರ್ಗಮನಗಳು ನಕ್ಷೆ ಮತ್ತು ನಿಲ್ದಾಣದ ಫಲಕಗಳಿಂದ ಬಂದಿವೆ',
+    'A closed exit would not be known here.': 'ಮುಚ್ಚಿರುವ ನಿರ್ಗಮನದ ಮಾಹಿತಿ ಇಲ್ಲಿ ಇರುವುದಿಲ್ಲ.',
+    'Your location stays on your device': 'ನಿಮ್ಮ ಸ್ಥಳದ ಮಾಹಿತಿ ನಿಮ್ಮ ಸಾಧನದಲ್ಲೇ ಇರುತ್ತದೆ',
+    'It is only passed on if you open your way in Google Maps.': 'ನಿಮ್ಮ ದಾರಿಯನ್ನು Google Maps ನಲ್ಲಿ ತೆರೆದರೆ ಮಾತ್ರ ಅದು ಹೊರಗೆ ಹೋಗುತ್ತದೆ.',
+    'Works without internet after the first visit': 'ಮೊದಲ ಬಾರಿ ತೆರೆದ ನಂತರ ಇಂಟರ್ನೆಟ್ ಇಲ್ಲದೆಯೂ ಕೆಲಸ ಮಾಡುತ್ತದೆ',
+    'The best exit is the one with the shortest walk on the map, unless a sign names your place.':
+      'ನಕ್ಷೆಯಲ್ಲಿ ಅತಿ ಕಡಿಮೆ ನಡಿಗೆ ಇರುವ ನಿರ್ಗಮನವೇ ಉತ್ತಮ. ಫಲಕದಲ್ಲಿ ನಿಮ್ಮ ಸ್ಥಳದ ಹೆಸರಿದ್ದರೆ ಆ ನಿರ್ಗಮನವೇ ಉತ್ತಮ.',
     'How a trip is chosen': 'ಪ್ರಯಾಣವನ್ನು ಹೇಗೆ ಆರಿಸಲಾಗುತ್ತದೆ',
     'Every station near both ends is compared, over one, two or more lines. The best mix of time, price, walking and changes comes first, and other good ways are listed under it. A bus or an auto only covers the way between a station and your door.':
       'ಎರಡೂ ತುದಿಗಳ ಹತ್ತಿರದ ಎಲ್ಲ ನಿಲ್ದಾಣಗಳನ್ನು, ಒಂದು, ಎರಡು ಅಥವಾ ಹೆಚ್ಚು ಮಾರ್ಗಗಳ ಮೂಲಕ ಹೋಲಿಸಲಾಗುತ್ತದೆ. ಸಮಯ, ದರ, ನಡಿಗೆ ಮತ್ತು ರೈಲು ಬದಲಾವಣೆ ಎಲ್ಲವನ್ನೂ ಸೇರಿಸಿ ಉತ್ತಮವಾದದ್ದು ಮೊದಲು ಬರುತ್ತದೆ. ಇತರ ಒಳ್ಳೆಯ ದಾರಿಗಳು ಅದರ ಕೆಳಗಿವೆ. ಬಸ್ ಅಥವಾ ಆಟೋ ನಿಲ್ದಾಣ ಮತ್ತು ನಿಮ್ಮ ಸ್ಥಳದ ನಡುವಿನ ದಾರಿಗೆ ಮಾತ್ರ.',
-    'This runs on your device. Your location and your trips are not sent anywhere.':
-      'ಇದು ನಿಮ್ಮ ಸಾಧನದಲ್ಲೇ ಕೆಲಸ ಮಾಡುತ್ತದೆ. ನಿಮ್ಮ ಸ್ಥಳ ಮತ್ತು ಪ್ರಯಾಣದ ಮಾಹಿತಿಯನ್ನು ಎಲ್ಲಿಗೂ ಕಳುಹಿಸುವುದಿಲ್ಲ.',
     'For a bigger map on a phone, open the Share menu of the browser and choose “Add to Home Screen”.':
       'ಫೋನ್‌ನಲ್ಲಿ ನಕ್ಷೆ ದೊಡ್ಡದಾಗಿ ಕಾಣಲು, ಬ್ರೌಸರ್‌ನ ಶೇರ್ ಮೆನು ತೆರೆದು “ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ಗೆ ಸೇರಿಸಿ” ಆರಿಸಿ.',
-    'What is real': 'ಯಾವುದು ನಿಜ',
     'Trains, fares, platforms and first and last trains come from the published metro timetable. Streets, buildings, lakes, lines and station exits come from open map data.':
       'ರೈಲುಗಳು, ದರ, ಪ್ಲಾಟ್‌ಫಾರ್ಮ್, ಮೊದಲ ಮತ್ತು ಕೊನೆಯ ರೈಲು ಪ್ರಕಟಿತ ಮೆಟ್ರೊ ವೇಳಾಪಟ್ಟಿಯಿಂದ ಬಂದಿವೆ. ರಸ್ತೆ, ಕಟ್ಟಡ, ಕೆರೆ, ಮಾರ್ಗ ಮತ್ತು ನಿಲ್ದಾಣದ ನಿರ್ಗಮನಗಳು ಮುಕ್ತ ನಕ್ಷೆಯ ಮಾಹಿತಿಯಿಂದ ಬಂದಿವೆ.',
-    'Trains move by that timetable, not by live tracking. There is no public feed of real positions.':
-      'ರೈಲುಗಳು ಆ ವೇಳಾಪಟ್ಟಿಯಂತೆ ಚಲಿಸುತ್ತವೆ, ನೇರ ಮಾಹಿತಿಯಂತೆ ಅಲ್ಲ. ರೈಲುಗಳು ನಿಜವಾಗಿ ಎಲ್ಲಿವೆ ಎಂಬ ಸಾರ್ವಜನಿಕ ಮಾಹಿತಿ ಇಲ್ಲ.',
     'What is estimated': 'ಯಾವುದು ಅಂದಾಜು',
     'Changing trains is counted as 3 minutes, 4 at Majestic, or 1 on the same platform. Getting between the street and the platform is counted as 2.':
       'ರೈಲು ಬದಲಿಸಲು 3 ನಿಮಿಷ, ಮೆಜೆಸ್ಟಿಕ್‌ನಲ್ಲಿ 4, ಅದೇ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್‌ನಲ್ಲಿ 1 ನಿಮಿಷ ಎಂದು ಲೆಕ್ಕ ಹಾಕಲಾಗಿದೆ. ರಸ್ತೆ ಮತ್ತು ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ನಡುವೆ 2 ನಿಮಿಷ.',
-    'The best exit is the one with the shortest walk on the map, unless a sign names your place. A closed exit would not be known here.':
-      'ನಕ್ಷೆಯಲ್ಲಿ ಅತಿ ಕಡಿಮೆ ನಡಿಗೆ ಇರುವ ನಿರ್ಗಮನವೇ ಉತ್ತಮ. ಫಲಕದಲ್ಲಿ ನಿಮ್ಮ ಸ್ಥಳದ ಹೆಸರಿದ್ದರೆ ಆ ನಿರ್ಗಮನವೇ ಉತ್ತಮ. ಮುಚ್ಚಿರುವ ನಿರ್ಗಮನದ ಮಾಹಿತಿ ಇಲ್ಲಿ ಇರುವುದಿಲ್ಲ.',
     'Bus and auto times are averages for the hour, and auto fares follow the official rate. Building heights, wall colours, trees, street traffic and the people on the platforms are made up to look right. Opening years of new lines are official targets.':
       'ಬಸ್ ಮತ್ತು ಆಟೋ ಸಮಯಗಳು ಆ ಗಂಟೆಯ ಸರಾಸರಿ, ಆಟೋ ದರ ಅಧಿಕೃತ ದರದಂತೆ. ಕಟ್ಟಡಗಳ ಎತ್ತರ, ಗೋಡೆಯ ಬಣ್ಣ, ಮರಗಳು, ರಸ್ತೆಯ ವಾಹನಗಳು ಮತ್ತು ಪ್ಲಾಟ್‌ಫಾರ್ಮ್‌ನ ಜನರು ನೋಟಕ್ಕಾಗಿ ಮಾತ್ರ. ಹೊಸ ಮಾರ್ಗಗಳ ವರ್ಷಗಳು ಅಧಿಕೃತ ಗುರಿಗಳು.',
     Sources: 'ಮೂಲಗಳು',
@@ -135,6 +140,9 @@ export default {
     'How far it is': 'ಕೆಲಸ ಎಲ್ಲಿಯವರೆಗೆ ಬಂದಿದೆ',
     '{n}% built, {date}': '{n}% ಮುಗಿದಿದೆ, {date}',
     // my location
+    'Tap Allow when the browser asks for your location.': 'ಬ್ರೌಸರ್ ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಕೇಳಿದಾಗ ಅನುಮತಿಸಿ (Allow) ಒತ್ತಿ.',
+    'Your device couldn’t find where you are. Turn on location for this browser in its settings, or choose a starting station.':
+      'ನಿಮ್ಮ ಸಾಧನಕ್ಕೆ ನಿಮ್ಮ ಸ್ಥಳ ಸಿಗಲಿಲ್ಲ. ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ಈ ಬ್ರೌಸರ್‌ಗೆ ಲೊಕೇಶನ್ ಆನ್ ಮಾಡಿ, ಅಥವಾ ಹೊರಡುವ ನಿಲ್ದಾಣ ಆರಿಸಿ.',
     'Your location isn’t available. Choose a starting station.': 'ನಿಮ್ಮ ಸ್ಥಳ ಸಿಗಲಿಲ್ಲ. ಹೊರಡುವ ನಿಲ್ದಾಣ ಆರಿಸಿ.',
     'You seem to be outside Bengaluru. Choose a starting station.': 'ನೀವು ಬೆಂಗಳೂರಿನ ಹೊರಗಿರುವಂತಿದೆ. ಹೊರಡುವ ನಿಲ್ದಾಣ ಆರಿಸಿ.',
     'This site may not use your location. Allow it in the browser, or choose a starting station.':

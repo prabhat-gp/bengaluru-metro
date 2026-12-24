@@ -99,7 +99,8 @@ const ACTIONS = {
   about: showAbout,
   sources: () => {
     showAbout();
-    $('about').querySelector('.dialog-body').lastElementChild.scrollIntoView();
+    $('about-sources').open = true;
+    $('about-sources').scrollIntoView();
   },
   closeAbout: () => $('about').close(),
 };

@@ -1,9 +1,11 @@
 import { scene, state } from '../state.js';
 import { t } from '../i18n/index.js';
 import { $, isPhone, reducedMotion } from './base.js';
-import { showMessage } from './view.js';
+import { showMessage, showToast } from './view.js';
 
-const MAX_DISTANCE = 45000; // metres from the middle of Bengaluru
+const MAX_DISTANCE = 45000, // metres from the middle of Bengaluru
+  TOO_ROUGH = 3000, // metres: with less accuracy the nearest station would be a guess
+  ANSWER_TIME = 60000; // some browsers count the time their question is open
 let watchId = null;
 
 const keepPosition = ({ coords }) => {
@@ -25,15 +27,36 @@ const keepWatching = () => {
 
 // browsers share the position only with https pages and localhost
 export const canLocate = () => Boolean(navigator.geolocation) && isSecureContext;
-const readPosition = () =>
-  new Promise((resolve, reject) =>
-    navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 9000, maximumAge: 60000 }),
-  );
+const read = (options) =>
+  new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { maximumAge: 60000, ...options }));
+const isAsking = async () => {
+  try {
+    return (await navigator.permissions.query({ name: 'geolocation' })).state == 'prompt';
+  } catch {
+    return false; // an older browser
+  }
+};
+// the quick way first, then with GPS
+const readPosition = async () => {
+  const mustAsk = await isAsking();
+  if (mustAsk) showToast(t('Tap Allow when the browser asks for your location.'));
+  try {
+    const fix = await read({ timeout: mustAsk ? ANSWER_TIME : 9000 });
+    if (fix.coords.accuracy <= TOO_ROUGH) return fix;
+  } catch (error) {
+    if (error.code == error.PERMISSION_DENIED) throw error;
+  }
+  return read({ timeout: 15000, enableHighAccuracy: true });
+};
+const noPosition = () =>
+  t('Your device couldn’t find where you are. Turn on location for this browser in its settings, or choose a starting station.');
 /** The position { x, z }, or { problem } in words */
 export const locate = async () => {
   if (!canLocate()) return { problem: t('Your location isn’t available. Choose a starting station.') };
   try {
-    const position = keepPosition(await readPosition());
+    const fix = await readPosition();
+    if (fix.coords.accuracy > TOO_ROUGH) return { problem: noPosition() };
+    const position = keepPosition(fix);
     if (!position) return { problem: t('You seem to be outside Bengaluru. Choose a starting station.') };
     keepWatching();
     showMe();
@@ -41,7 +64,7 @@ export const locate = async () => {
   } catch (error) {
     if (error.code == 1)
       return { problem: t('This site may not use your location. Allow it in the browser, or choose a starting station.') };
-    return { problem: t('Your location isn’t available. Choose a starting station.') };
+    return { problem: noPosition() };
   }
 };
 
