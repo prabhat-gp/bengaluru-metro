@@ -24,13 +24,15 @@ const pageFor = async (request) => {
   return Promise.race([newest, tooSlow]);
 };
 
+// what some hosts send for a file they don't have
+const isPage = (response) => Boolean(response.headers.get('content-type')?.includes('text/html'));
 /** Files with a version in their address never change, so each is loaded only once */
 const fileFor = async (request, cacheName, event) => {
   const cache = await caches.open(cacheName),
     kept = await cache.match(request, { ignoreVary: true });
-  if (kept) return kept;
+  if (kept && !isPage(kept)) return kept;
   const response = await fetch(request);
-  if (response.ok) event.waitUntil(cache.put(request, response.clone()).catch(() => {})); // no space left
+  if (response.ok && !isPage(response)) event.waitUntil(cache.put(request, response.clone()).catch(() => {})); // no space left
   return response;
 };
 const cacheFor = ({ origin, pathname, search }) => {
