@@ -1,128 +1,140 @@
-/* The time: leave now, leave at, or arrive by. And the clock of the city, which follows the trip on the screen. */
-import { P, M, st, DAY } from '../state.js';
+import { planner, scene, state, DAY } from '../state.js';
 import { t } from '../i18n/index.js';
 import { $ } from './base.js';
-import { IC } from './icons.js';
-import { clk, dayName } from './format.js';
-import { trip, ends, find } from './trip.js';
-import { show } from '../app.js';
+import { icons } from './icons.js';
+import { clock, dayName } from './format.js';
+import { currentTrip, tripEnds, findTrip } from './trip.js';
+import { showView } from './view.js';
 import { endRide } from './ride.js';
 
-const run = (day, s) => ({ day: day + Math.floor(s / DAY), t: ((s % DAY) + DAY) % DAY });
-// the time a trip is planned for: the start, or the latest arrival
+const DAYS_AHEAD = 10,
+  QUARTER = 900,
+  LIGHT_BACK = 120; // seconds until the real light comes back
+
+const momentOf = (day, seconds) => ({ day: day + Math.floor(seconds / DAY), t: ((seconds % DAY) + DAY) % DAY });
+
+/** The time to plan for. A time picked to leave goes on like a clock */
 export const planTime = () => {
-  const w = st.when;
-  if (!w) return P.now();
-  return w.by ? { day: w.day, t: w.t } : run(w.day, w.t + (Date.now() - w.set) / 1000);
+  const { when } = state;
+  if (!when) return planner.now();
+  return when.by ? { day: when.day, t: when.t } : momentOf(when.day, when.t + (Date.now() - when.set) / 1000);
 };
-// the time it is in the city on the screen: now, the time picked, or the moment you have to leave to arrive in time
+/** The time the city shows: now, the time picked, or the moment to leave to arrive in time */
 export const cityTime = () => {
-  const w = st.when;
-  if (!w) return P.now();
-  const s = (Date.now() - w.set) / 1000;
-  if (!w.by) return run(w.day, w.t + s);
-  const j = st.res?.by && !st.res.late && trip();
-  return j ? run(j.day, j.dep - P.lead(ends()[0]) + s) : P.now();
+  const { when, result } = state;
+  if (!when?.by) return planTime();
+  const trip = result?.by && !result.late && currentTrip();
+  if (!trip) return planner.now();
+  return momentOf(trip.day, trip.dep - planner.leadSeconds(tripEnds()[0]) + (Date.now() - when.set) / 1000);
 };
 export const syncClock = () => {
-  if (!M || st.ride) return;
-  if (!st.when) return M.setLive();
-  const n = cityTime();
-  M.setTime(n.day, n.t);
-  M.clock.speed = 1;
+  if (!scene || state.ride) return;
+  if (!state.when) return scene.setLive();
+  const { day, t: time } = cityTime();
+  scene.setTime(day, time);
+  scene.clock.speed = 1;
 };
 
-/* mode: 'now', 'at' or 'by' */
-export const setWhen = (mode, day, s) => {
-  st.when = mode == 'now' ? null : { day, t: s, set: Date.now(), by: mode == 'by' };
-  if (st.ride) endRide();
-  if (st.from && st.to && st.v == 'trip') find(true);
-  else show(st.v);
+/** mode: now, at (leave) or by (arrive) */
+export const setWhen = (mode, day, time) => {
+  state.when = mode == 'now' ? null : { day, t: time, set: Date.now(), by: mode == 'by' };
+  if (state.ride) endRide();
+  if (state.from && state.to && state.view == 'trip') findTrip(true);
+  else showView(state.view);
   syncClock();
-  if (M && M.mode != 'auto') M.mode = 'auto';
+  if (scene && scene.mode != 'auto') scene.mode = 'auto';
 };
-
-export const whenText = (short) => {
-  const w = st.when;
-  if (!w) return short ? t('Now') : t('Leave now');
-  const near = w.day != P.now().day ? dayName(w.day) + ', ' : '',
-    v = { time: near + clk(w.t) };
-  return w.by ? t(short ? 'By {time}' : 'Arrive by {time}', v) : short ? v.time : t('Leave at {time}', v);
-};
-const hhmm = (s) => `${String((s / 3600) | 0).padStart(2, '0')}:${String(((s / 60) % 60) | 0).padStart(2, '0')}`;
-// the chooser under From and To
-export const whenHtml = () => {
-  const w = st.when,
-    n = w || P.now(),
-    d0 = P.now().day,
-    mode = !w ? 'now' : w.by ? 'by' : 'at';
-  return `<button id="wb" class="chip" data-a="when" aria-expanded="${!!st.whenOpen}">${IC.time}<span>${whenText()}</span>${IC.down}</button>${
-    st.whenOpen
-      ? `<div id="wp"><div class="sg" role="group" aria-label="${t('Time')}">${[
-          ['now', t('Now')],
-          ['at', t('Leave at')],
-          ['by', t('Arrive by')],
-        ]
-          .map(([k, x]) => `<button data-when="${k}" aria-pressed="${k == mode}">${x}</button>`)
-          .join('')}</div>${
-          w
-            ? `<div class="g"><select id="wd" aria-label="${t('Day')}">${Array.from({ length: 10 }, (_, i) => `<option value="${d0 + i}"${d0 + i == n.day ? ' selected' : ''}>${dayName(d0 + i)}</option>`).join('')}</select><input id="wt" type="time" aria-label="${t('Time')}" value="${hhmm(n.t)}"></div>`
-            : ''
-        }</div>`
-      : ''
-  }`;
-};
-export const pickMode = (mode) => {
+export const pickWhenMode = (mode) => {
   if (mode == 'now') {
-    st.whenOpen = false;
+    state.whenOpen = false;
     return setWhen('now');
   }
-  const w = st.when;
-  if (w) return setWhen(mode, w.day, w.t);
-  // a sensible first guess: the next full quarter of an hour, or an hour from now to arrive
-  const n = P.now(),
-    s = Math.ceil((n.t + (mode == 'by' ? 3600 : 300)) / 900) * 900;
-  setWhen(mode, n.day + Math.floor(s / DAY), s % DAY);
+  const { when } = state;
+  if (when) return setWhen(mode, when.day, when.t);
+  // the next full quarter of an hour, or an hour from now to arrive
+  const now = planner.now(),
+    time = Math.ceil((now.t + (mode == 'by' ? 3600 : 300)) / QUARTER) * QUARTER;
+  setWhen(mode, now.day + Math.floor(time / DAY), time % DAY);
 };
-export const readWhen = () => {
-  const [h, m] = $('wt').value.split(':').map(Number);
-  setWhen(st.when?.by ? 'by' : 'at', +$('wd').value, $('wt').value ? h * 3600 + m * 60 : planTime().t); // emptied: the time stays
+export const readWhenFields = () => {
+  const { value } = $('wt'),
+    [hours, mins] = value.split(':').map(Number);
+  setWhen(state.when?.by ? 'by' : 'at', +$('wd').value, value ? hours * 3600 + mins * 60 : planTime().t);
 };
 
-/* ---------- the clock at the top: the time in the city, and its light ---------- */
-export const LIGHT_BACK = 120; // seconds after which the light is real again
-let lightT = 0;
-export const setLight = (k) => {
-  if (!M) return;
-  M.mode = k;
-  lightT = performance.now();
+const choices = (attribute, options, chosen) =>
+  options.map(([id, label]) => `<button ${attribute}="${id}" aria-pressed="${id == chosen}">${label}</button>`).join('');
+
+export const whenText = (short) => {
+  const { when } = state;
+  if (!when) return short ? t('Now') : t('Leave now');
+  const dayPrefix = when.day == planner.now().day ? '' : dayName(when.day) + ', ',
+    time = dayPrefix + clock(when.t);
+  if (when.by) return t(short ? 'By {time}' : 'Arrive by {time}', { time });
+  return short ? time : t('Leave at {time}', { time });
+};
+const whenFields = ({ day, t: time }) => {
+  const today = planner.now().day,
+    days = Array.from({ length: DAYS_AHEAD }, (_, i) => today + i),
+    options = days.map((d) => `<option value="${d}"${d == day ? ' selected' : ''}>${dayName(d)}</option>`),
+    twoDigits = (n) => String(Math.floor(n)).padStart(2, '0'),
+    value = `${twoDigits(time / 3600)}:${twoDigits((time / 60) % 60)}`;
+  return (
+    `<div class="g"><select id="wd" aria-label="${t('Day')}">${options.join('')}</select>` +
+    `<input id="wt" type="time" aria-label="${t('Time')}" value="${value}"></div>`
+  );
+};
+export const whenHtml = () => {
+  const { when, whenOpen } = state,
+    mode = !when ? 'now' : when.by ? 'by' : 'at',
+    modes = [
+      ['now', t('Now')],
+      ['at', t('Leave at')],
+      ['by', t('Arrive by')],
+    ];
+  const button =
+    `<button id="wb" class="chip" data-a="when" aria-expanded="${whenOpen}">` +
+    `${icons.time}<span>${whenText()}</span>${icons.down}</button>`;
+  if (!whenOpen) return button;
+  const group = `<div class="sg" role="group" aria-label="${t('Time')}">${choices('data-when', modes, mode)}</div>`;
+  return `${button}<div id="wp">${group}${when ? whenFields(when) : ''}</div>`;
+};
+
+let lightSince = 0;
+export const setLight = (mode) => {
+  if (!scene) return;
+  scene.mode = mode;
+  lightSince = performance.now();
 };
 export const lightTick = () => {
-  if (M && M.mode != 'auto' && performance.now() - lightT > LIGHT_BACK * 1000) {
-    M.mode = 'auto';
-    if (!$('pop').hidden) pop(1);
-  }
+  if (!scene || scene.mode == 'auto' || performance.now() - lightSince < LIGHT_BACK * 1000) return;
+  scene.mode = 'auto';
+  if (!$('pop').hidden) showTimePopup(true);
 };
-const popHtml = () => {
-  const n = cityTime(),
-    d0 = P.now().day,
-    m = Math.round(n.t / 300) * 5;
-  return `<div><small>${t('Time in the city')}</small><p class="pt"><b class="n" id="pn">${clk(n.t)}</b><span>${dayName(n.day)}</span></p>
-    <input id="pr" type="range" min="0" max="1435" step="5" value="${m}" data-day="${Math.max(d0, n.day)}" aria-label="${t('Time in the city')}"></div>
-    <div class="bs" id="plive"${st.when ? '' : ' hidden'}><button class="btn" data-a="live">${t('Back to now')}</button></div>
-    <div><small>${t('Light')}</small><div class="sg" role="group" aria-label="${t('Light')}" style="margin-top:5px">${[
+const popupHtml = () => {
+  const { day, t: time } = cityTime(),
+    light = scene ? scene.mode : 'auto',
+    lights = [
       ['auto', t('Real')],
       ['day', t('Day')],
       ['dusk', t('Sunset')],
       ['night', t('Night')],
-    ]
-      .map(([k, x]) => `<button data-light="${k}" aria-pressed="${(M ? M.mode : 'auto') == k}">${x}</button>`)
-      .join(
-        '',
-      )}</div>${M && M.mode != 'auto' ? `<small class="ln2">${t('The real light comes back by itself after 2 minutes.')}</small>` : ''}</div>`;
+    ];
+  const slider =
+    `<input id="pr" type="range" min="0" max="1435" step="5" value="${Math.round(time / 300) * 5}"` +
+    ` data-day="${Math.max(planner.now().day, day)}" aria-label="${t('Time in the city')}">`;
+  const comesBack = t('The real light comes back by itself after 2 minutes.');
+  return (
+    `<div><small>${t('Time in the city')}</small>` +
+    `<p class="pt"><b class="n" id="pn">${clock(time)}</b><span>${dayName(day)}</span></p>${slider}</div>` +
+    `<div class="bs" id="plive"${state.when ? '' : ' hidden'}><button class="btn" data-a="live">${t('Back to now')}</button></div>` +
+    `<div><small>${t('Light')}</small>` +
+    `<div class="sg" role="group" aria-label="${t('Light')}" style="margin-top:5px">${choices('data-light', lights, light)}</div>` +
+    `${light == 'auto' ? '' : `<small class="ln2">${comesBack}</small>`}</div>`
+  );
 };
-export const pop = (v) => {
-  $('pop').hidden = !v;
-  $('time').setAttribute('aria-expanded', !!v);
-  if (v) $('pop').innerHTML = popHtml();
+export const showTimePopup = (visible) => {
+  $('pop').hidden = !visible;
+  $('time').setAttribute('aria-expanded', visible);
+  if (visible) $('pop').innerHTML = popupHtml();
 };

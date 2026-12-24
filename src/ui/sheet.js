@@ -1,196 +1,213 @@
-/* The panel. On a laptop it stands at the left; on a phone it is a sheet with three heights that slides up and down. */
-import { M, st } from '../state.js';
+import { scene, state } from '../state.js';
 import { t } from '../i18n/index.js';
-import { $, phone, sideways, inset } from './base.js';
+import { $, isPhone, isSideways, safeInset } from './base.js';
 import { refit } from './look.js';
 
-let level = 'low', // low: only what is needed, the map has the rest. mid: about half of the screen. full
-  h = 0,
+/**
+ * The panel. On a phone it is a sheet at the bottom with three levels: low, mid and full. Its content moves it too, until it is fully
+ * open: then it scrolls, and only a pull down at its top moves the panel.
+ */
+let level = 'low',
+  height = 0,
   drag = null,
-  rects = [];
+  coveredAreas = [];
 
-// how much of the screen a page takes at its middle height
-const SHARE = { home: 0.6, future: 0.4, line: 0.42, list: 0.42, stn: 0.46, trip: 0.5 };
+const MID_SHARE = { home: 0.6, stations: 0.42, station: 0.46, future: 0.4, line: 0.42 }, // of the screen, others half of it
+  DRAG_START = 6, // pixels
+  CORNER_BUTTONS = 56; // the clock and the compass above the panel
 
-const LOW = () => {
-  let s = parseFloat(getComputedStyle($('panel')).paddingBottom) || 0;
-  for (const e of $('panel').children)
-    if (e.id != 'body' && e.offsetHeight) {
-      const c = getComputedStyle(e);
-      s += e.offsetHeight + parseFloat(c.marginTop) + parseFloat(c.marginBottom);
-    }
-  // pages that scroll: down to what has to stay in sight
-  const k = $('out').querySelector('[data-peek]');
-  return k ? s + k.getBoundingClientRect().bottom - $('out').getBoundingClientRect().top + 18 : s;
+const setSheetHeight = (pixels) => document.documentElement.style.setProperty('--sheet', pixels + 'px');
+const maxHeight = () => innerHeight - safeInset('t') - (state.activeField ? 8 : CORNER_BUTTONS);
+
+// pages that scroll mark the part that always has to show
+const peekHeight = () => {
+  const peek = $('out').querySelector('[data-peek]');
+  return peek ? peek.getBoundingClientRect().bottom - $('out').getBoundingClientRect().top + 18 : 0;
 };
-const MAX = () => innerHeight - inset('t') - (st.act ? 8 : 56); // below the clock and the compass, which are away while someone types
-const heights = () => {
-  const low = LOW(),
-    peek = $('out').querySelector('[data-peek]'),
-    sum = $('sum').parentElement == $('body') ? $('sum').offsetHeight + 12 : 0,
-    fixed = peek ? low - 18 - (peek.getBoundingClientRect().bottom - $('out').getBoundingClientRect().top) : low,
-    all = fixed + sum + $('out').offsetHeight + 22;
+const fixedHeight = () => {
+  const parts = [...$('panel').children].filter((part) => part.id != 'body' && part.offsetHeight),
+    padding = parseFloat(getComputedStyle($('panel')).paddingBottom) || 0;
+  return parts.reduce((sum, part) => {
+    const { marginTop, marginBottom } = getComputedStyle(part);
+    return sum + part.offsetHeight + parseFloat(marginTop) + parseFloat(marginBottom);
+  }, padding);
+};
+const levelHeights = () => {
+  const fixed = fixedHeight(),
+    peek = peekHeight(),
+    summary = $('sum').parentElement == $('body') ? $('sum').offsetHeight + 12 : 0,
+    all = fixed + summary + $('out').offsetHeight + 22,
+    low = fixed + peek,
+    leastMid = peek ? low : low + 22,
+    most = maxHeight();
   return {
-    low: Math.min(MAX(), low),
-    mid: Math.min(MAX(), Math.max(peek ? low : low + 22, Math.min(all, innerHeight * (SHARE[st.v] || 0.5)))),
-    full: Math.min(MAX(), Math.max(low, all)),
+    low: Math.min(most, low),
+    mid: Math.min(most, Math.max(leastMid, Math.min(all, innerHeight * (MID_SHARE[state.view] ?? 0.5)))),
+    full: Math.min(most, Math.max(low, all)),
   };
 };
-export const panelBox = () => {
-  const p = $('panel');
-  if (p.hidden) return { left: 0, right: 0, top: innerHeight, height: 0, width: 0 };
-  const b = p.getBoundingClientRect();
-  // while it slides, count with the height it will have
-  return phone()
-    ? { left: 0, right: innerWidth, width: innerWidth, height: h || b.height, top: innerHeight - (h || b.height) }
-    : b;
-};
-// top edge of the bar shown during a ride
-export const barTop = () => ($('ride').hidden ? null : $('ride').getBoundingClientRect().top);
 
-export const setLevel = (l) => {
-  level = l;
+export const panelBox = () => {
+  const panel = $('panel');
+  if (panel.hidden) return { left: 0, right: 0, top: innerHeight, height: 0, width: 0 };
+  const box = panel.getBoundingClientRect();
+  if (!isPhone()) return box;
+  // while it slides, count with the height it will have
+  const shown = height || box.height;
+  return { left: 0, right: innerWidth, width: innerWidth, height: shown, top: innerHeight - shown };
+};
+export const rideBarTop = () => ($('ride').hidden ? null : $('ride').getBoundingClientRect().top);
+
+export const getLevel = () => level;
+export const setLevel = (next) => {
+  level = next;
   layout();
 };
-export const getLevel = () => level;
 
-/* what a phone shows depends on the height: below a trip the two things people want next, and higher up (or held sideways) the summary scrolls away with the steps */
-const parts = () => {
-  const low = phone() && level == 'low' && !st.act,
-    sum = $('sum'),
-    inside = ((phone() && !low) || sideways()) && !sum.hidden;
-  $('go').hidden = !(low || sideways()) || sum.hidden; // sideways it lies on the map
-  if ((sum.parentElement == $('body')) != inside) inside ? $('body').prepend(sum) : $('go').before(sum);
-  $('panel').classList.toggle('bare', low && !$('out').querySelector('[data-peek]')); // nothing of the scrolling part is in sight
+// the summary of a trip stands still above the page, or scrolls with it where there is little room
+const arrangeParts = () => {
+  const summary = $('sum'),
+    body = $('body'),
+    isLow = isPhone() && level == 'low' && !state.activeField,
+    scrolls = ((isPhone() && !isLow) || isSideways()) && !summary.hidden;
+  $('go').hidden = summary.hidden || !(isLow || isSideways());
+  if (scrolls && summary.parentElement != body) body.prepend(summary);
+  if (!scrolls && summary.parentElement == body) $('go').before(summary);
+  $('panel').classList.toggle('bare', isLow && !$('out').querySelector('[data-peek]'));
 };
-
-/* puts the sheet at its height and tells the scene which part of the screen is free */
-export function layout() {
-  const p = $('panel');
-  parts();
-  if (phone() && !p.hidden) {
-    p.dataset.level = st.act ? 'full' : level;
-    const q = heights();
-    if (!drag) {
-      h = Math.round(st.act ? MAX() : q[level]);
-      p.style.height = h + 'px';
-    }
-    const top = innerHeight - h;
-    $('src').style.bottom = $('loc').style.bottom = '';
-    document.documentElement.style.setProperty('--sheet', innerHeight - top + 'px');
-    p.classList.toggle('tall', top < 210); // no room for the button and the sources above it
-    $('grip').setAttribute('aria-expanded', level != 'low');
-    $('grip').setAttribute('aria-label', level == 'full' ? t('Make the panel smaller') : t('Show more'));
-  } else {
-    p.style.height = '';
-    h = 0;
-    document.documentElement.style.setProperty('--sheet', p.hidden && barTop() ? innerHeight - barTop() + 'px' : '0px');
+const layoutSheet = () => {
+  const panel = $('panel');
+  panel.dataset.level = state.activeField ? 'full' : level;
+  const levels = levelHeights();
+  if (!drag) {
+    height = Math.round(state.activeField ? maxHeight() : levels[level]);
+    panel.style.height = height + 'px';
   }
-  rects = ['panel', 'top', 'ctl', 'cmp', 'src', 'ride', 'loc', 'go']
-    .map((i) => $(i))
-    .filter((e) => !e.hidden)
-    .map((e) => (e.id == 'panel' ? panelBox() : e.getBoundingClientRect()));
-  if (!M) return;
-  const b = panelBox(),
-    bar = barTop();
-  if (phone()) M.aside(0, Math.min(0.3, (bar ? innerHeight - bar : b.height) / innerHeight / 2));
-  else
-    M.aside(
-      b.width ? Math.min(0.2, (b.right + 6) / 2 / innerWidth) : 0,
-      bar ? Math.min(0.12, (innerHeight - bar) / innerHeight / 2) : 0,
-    );
-}
-// labels on the map keep clear of what lies over it
-export const covered = (b) =>
-  rects.some((r) => r && b[0] < r.right && b[2] > r.left && b[1] < (r.bottom ?? innerHeight) && b[3] > r.top);
-
-/* Dragging. The content moves the panel too, until the panel is fully open: then it scrolls, and only a pull down at its top moves the panel */
-export function makeSheet() {
-  const p = $('panel'),
-    body = $('body');
-  p.addEventListener('pointerdown', (e) => {
-    if (!phone() || st.act || e.button || e.target.closest('input,select,#tabs')) return;
-    const pull = level == 'full' && body.contains(e.target);
-    if (pull && body.scrollTop > 0) return;
-    drag = { y: e.clientY, h: p.offsetHeight, t: performance.now(), last: e.clientY, v: 0, moved: 0, id: e.pointerId, pull };
-  });
-  p.addEventListener('pointermove', (e) => {
-    if (!drag || e.pointerId != drag.id) return;
-    if (!e.buttons) return end(e); // lifted somewhere nobody told us
-    const dy = drag.y - e.clientY,
-      now = performance.now();
-    drag.moved = Math.max(drag.moved, Math.abs(dy));
-    if (drag.moved < 6) return;
-    if (!drag.on) {
-      if (drag.pull && (dy > 0 || e.pointerType == 'mouse')) return void (drag = null); // it scrolls
-      drag.on = 1;
-      p.classList.add('drag');
-      try {
-        p.setPointerCapture(drag.id);
-      } catch {}
-    }
-    drag.v = drag.v * 0.6 + ((drag.last - e.clientY) / Math.max(1, now - drag.t)) * 0.4;
-    drag.last = e.clientY;
-    drag.t = now;
-    h = Math.max(LOW() - 30, Math.min(MAX(), drag.h + dy));
-    p.style.height = h + 'px';
-    document.documentElement.style.setProperty('--sheet', h + 'px');
-  });
-  // keeps the browser from scrolling while a finger pulls the panel down
-  body.addEventListener(
-    'touchmove',
-    (e) => {
-      if (drag?.pull && e.cancelable && (drag.on || e.touches[0].clientY > drag.y)) e.preventDefault();
-    },
-    { passive: false },
-  );
-  const end = (e) => {
-    if (!drag || e.pointerId != drag.id) return;
-    const d = drag;
-    drag = null;
-    p.classList.remove('drag');
-    if (!d.on) return;
-    p.dataset.moved = performance.now(); // the tap that ends a drag is not a click
-    const q = heights(),
-      want = h + d.v * 180; // where it would slide to
-    level = Object.keys(q).reduce((a, k) => (Math.abs(q[k] - want) < Math.abs(q[a] - want) ? k : a), 'low');
-    settle();
-  };
-  document.addEventListener('pointerup', end, true);
-  document.addEventListener('pointercancel', end, true);
-  p.addEventListener(
-    'click',
-    (e) => {
-      if (performance.now() - (+p.dataset.moved || -1e9) < 60) {
-        e.stopPropagation();
-        e.preventDefault();
-      }
-    },
-    true,
-  );
-  // the grip: one step up, and from the top down again
-  $('grip').onclick = () => {
-    const q = heights();
-    level = ['mid', 'full'].find((k) => q[k] > h + 8) || 'low';
-    settle();
-  };
-  // the keyboard of a phone lies over the page: the lists get as much room at their end
-  window.visualViewport?.addEventListener('resize', () =>
-    document.documentElement.style.setProperty(
-      '--kb',
-      (visualViewport.scale > 1.05 ? 0 : Math.max(0, Math.round(innerHeight - visualViewport.height))) + 'px',
-    ),
-  );
-}
-// opens the panel, half way or fully
-export const raise = (l = 'mid') => {
-  level = l;
-  settle();
+  setSheetHeight(height);
+  panel.classList.toggle('tall', innerHeight - height < 210);
+  $('grip').setAttribute('aria-expanded', level != 'low');
+  $('grip').setAttribute('aria-label', level == 'full' ? t('Make the panel smaller') : t('Show more'));
 };
+// moves the middle of the picture into the part of the screen that is free
+const shiftScene = () => {
+  const { width, right, height: panelHeight } = panelBox(),
+    top = rideBarTop(),
+    rideBar = top ? innerHeight - top : 0;
+  if (isPhone()) scene.shiftMiddle(0, Math.min(0.3, (rideBar || panelHeight) / innerHeight / 2));
+  else scene.shiftMiddle(width ? Math.min(0.2, (right + 6) / 2 / innerWidth) : 0, Math.min(0.12, rideBar / innerHeight / 2));
+};
+export function layout() {
+  const panel = $('panel');
+  arrangeParts();
+  if (isPhone() && !panel.hidden) layoutSheet();
+  else {
+    panel.style.height = '';
+    height = 0;
+    setSheetHeight(panel.hidden && rideBarTop() ? innerHeight - rideBarTop() : 0);
+  }
+  coveredAreas = ['panel', 'top', 'ctl', 'cmp', 'src', 'ride', 'loc', 'go']
+    .map($)
+    .filter((part) => !part.hidden)
+    .map((part) => (part == panel ? panelBox() : part.getBoundingClientRect()));
+  if (scene) shiftScene();
+}
+export const isCovered = ([left, top, right, bottom]) =>
+  coveredAreas.some((area) => left < area.right && right > area.left && top < (area.bottom ?? innerHeight) && bottom > area.top);
+
 const settle = () => {
-  const was = h;
+  const before = height;
   layout();
   if (level == 'low') $('body').scrollTop = 0;
-  // more or less room for the map: show the same in it again, unless somebody has moved the map by hand
-  if (M && level != 'full' && Math.abs(was - h) > 8 && performance.now() - M.touched > 4000) refit(700);
+  // show the same in the new space, unless somebody has moved the map by hand
+  if (scene && level != 'full' && Math.abs(before - height) > 8 && performance.now() - scene.touched > 4000) refit(700);
 };
+export const raise = (next = 'mid') => {
+  level = next;
+  settle();
+};
+
+const startDrag = (event) => {
+  if (!isPhone() || state.activeField || event.button || event.target.closest('input,select,#tabs')) return;
+  const isInPage = level == 'full' && $('body').contains(event.target);
+  if (isInPage && $('body').scrollTop > 0) return;
+  drag = {
+    id: event.pointerId,
+    startY: event.clientY,
+    startHeight: $('panel').offsetHeight,
+    y: event.clientY,
+    time: performance.now(),
+    speed: 0, // pixels a millisecond, upwards
+    moved: 0,
+    isMoving: false,
+    isInPage,
+  };
+};
+const moveDrag = (event) => {
+  if (!drag || event.pointerId != drag.id) return;
+  if (!event.buttons) return endDrag(event); // released outside the window
+  const panel = $('panel'),
+    up = drag.startY - event.clientY,
+    now = performance.now();
+  drag.moved = Math.max(drag.moved, Math.abs(up));
+  if (drag.moved < DRAG_START) return;
+  if (!drag.isMoving) {
+    if (drag.isInPage && (up > 0 || event.pointerType == 'mouse')) {
+      drag = null;
+      return;
+    }
+    drag.isMoving = true;
+    panel.classList.add('drag');
+    try {
+      panel.setPointerCapture(drag.id);
+    } catch {}
+  }
+  drag.speed = drag.speed * 0.6 + ((drag.y - event.clientY) / Math.max(1, now - drag.time)) * 0.4;
+  drag.y = event.clientY;
+  drag.time = now;
+  height = Math.max(fixedHeight() + peekHeight() - 30, Math.min(maxHeight(), drag.startHeight + up));
+  panel.style.height = height + 'px';
+  setSheetHeight(height);
+};
+const endDrag = (event) => {
+  if (!drag || event.pointerId != drag.id) return;
+  const { isMoving, speed } = drag;
+  drag = null;
+  $('panel').classList.remove('drag');
+  if (!isMoving) return;
+  $('panel').dataset.moved = performance.now();
+  const levels = levelHeights(),
+    target = height + speed * 180,
+    distance = (name) => Math.abs(levels[name] - target);
+  level = Object.keys(levels).reduce((best, name) => (distance(name) < distance(best) ? name : best));
+  settle();
+};
+// the tap that ends a drag is not a click
+const ignoreClickAfterDrag = (event) => {
+  if (performance.now() - (+$('panel').dataset.moved || -Infinity) > 60) return;
+  event.stopPropagation();
+  event.preventDefault();
+};
+
+export function makeSheet() {
+  const panel = $('panel');
+  panel.addEventListener('pointerdown', startDrag);
+  panel.addEventListener('pointermove', moveDrag);
+  document.addEventListener('pointerup', endDrag, true);
+  document.addEventListener('pointercancel', endDrag, true);
+  panel.addEventListener('click', ignoreClickAfterDrag, true);
+  // keeps the browser from scrolling while a finger pulls the panel down
+  const holdPage = (event) => {
+    if (drag?.isInPage && event.cancelable && (drag.isMoving || event.touches[0].clientY > drag.startY)) event.preventDefault();
+  };
+  $('body').addEventListener('touchmove', holdPage, { passive: false });
+  $('grip').onclick = () => {
+    const levels = levelHeights();
+    raise(['mid', 'full'].find((name) => levels[name] > height + 8) || 'low');
+  };
+  // the keyboard of a phone lies over the page: the lists get as much room at their end
+  window.visualViewport?.addEventListener('resize', () => {
+    const isZoomed = visualViewport.scale > 1.05,
+      keyboard = isZoomed ? 0 : Math.max(0, Math.round(innerHeight - visualViewport.height));
+    document.documentElement.style.setProperty('--kb', keyboard + 'px');
+  });
+}

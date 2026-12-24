@@ -1,128 +1,139 @@
-/* The frame loop, and the governor that keeps the work per frame inside what this device can do: it measures what a frame costs and lowers or raises the level of detail. */
-export function makeLoop(K, frame) {
-  const { R, Q, LEVELS, setLevel, size, small, canvas, cs, view } = K;
-  // another size empties the picture: draw it again before it is shown
-  new ResizeObserver(() => {
-    size();
-    if (running && !document.hidden) frame(performance.now(), 0);
-  }).observe(canvas);
-  const gl = R.getContext(),
-    timer = () => gl.getExtension('EXT_disjoint_timer_query_webgl2');
-  let tq = timer(),
-    last = 0,
-    running = false,
+const ENOUGH_FRAMES = 45, // to judge by
+  middleOf = (numbers) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1] || 0;
+
+/**
+ * Lowers and raises the level of detail to what this device can do. It measures what a frame costs on the graphics chip where the browser
+ * allows that, otherwise it goes by missed frames.
+ */
+const makeGovernor = ({ renderer, quality, setLevel, bestLevel, worstLevel, resize }) => {
+  const gl = renderer.getContext(),
+    getTimer = () => gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  let timer = getTimer(),
     query = null,
     pending = null,
-    gpu = [],
+    chipTimes = [],
     gaps = [],
-    cpu = [],
-    goodT = 0,
-    holdT = 0,
-    ms = 0,
-    fail = 0;
-  // phones take the graphics memory away from an app in the background. The picture comes back by itself, the measuring starts anew
-  canvas.addEventListener('webglcontextrestored', () => {
-    query = pending = null;
-    tq = timer();
-  });
-  // cost of a frame: measured on the graphics chip where the browser allows it, otherwise from missed frames
-  const mid = (a) => {
-    const b = [...a].sort((x, y) => x - y);
-    return b[b.length >> 1] || 0;
+    pageTimes = [],
+    cost = 0, // milliseconds a frame
+    easySince = 0,
+    restUntil = 0,
+    drops = 0;
+  const forget = () => {
+    chipTimes = [];
+    gaps = [];
+    pageTimes = [];
   };
-  const govern = (now) => {
-    if (now < holdT || gaps.length < 30) return;
-    const t = mid(gpu) + mid(cpu) * 0.5,
-      budget = 1000 / Q.fps,
-      late = gaps.filter((g) => g > budget * 1.45).length / gaps.length;
-    ms = t;
-    const over = tq ? t > budget * 0.74 || late > 0.5 : late > 0.3,
-      easy = (tq ? t < budget * 0.36 : late < 0.04) && late < 0.15;
-    gaps.length = gpu.length = cpu.length = 0;
-    if (over) {
-      goodT = 0;
-      if (Q.level < LEVELS.length - 1) {
-        setLevel(Q.level + 1);
-        size();
-        holdT = now + 900;
-        fail++;
-      }
-    } else if (easy && Q.level > (small ? 1 : 0)) {
-      goodT = goodT || now;
-      if (now - goodT > 9000 * (1 + fail)) {
-        setLevel(Q.level - 1);
-        size();
-        holdT = now + 1500;
-        goodT = 0;
-      }
-    } else goodT = 0;
+  const changeLevel = (step, now, rest) => {
+    setLevel(quality.level + step);
+    resize();
+    easySince = 0;
+    restUntil = now + rest;
   };
-  function loop(now) {
-    if (!running) return;
+  return {
+    cost: () => cost,
+    // phones take the graphics memory away from an app in the background. The picture comes back by itself, the measuring starts anew
+    restart() {
+      query = pending = null;
+      timer = getTimer();
+    },
+    decide(now) {
+      if (now < restUntil || gaps.length <= ENOUGH_FRAMES) return;
+      const budget = 1000 / quality.fps,
+        late = gaps.filter((gap) => gap > budget * 1.45).length / gaps.length;
+      cost = middleOf(chipTimes) + middleOf(pageTimes) * 0.5;
+      const isTooMuch = timer ? cost > budget * 0.74 || late > 0.5 : late > 0.3,
+        isEasy = (timer ? cost < budget * 0.36 : late < 0.04) && late < 0.15;
+      forget();
+      if (isTooMuch) {
+        easySince = 0;
+        if (quality.level == worstLevel) return;
+        changeLevel(1, now, 900);
+        drops++;
+      } else if (isEasy && quality.level > bestLevel) {
+        easySince ||= now;
+        if (now - easySince > 9000 * (1 + drops)) changeLevel(-1, now, 1500);
+      } else easySince = 0;
+    },
+    /** Draws a frame and measures it. gap: milliseconds since the one before. counts: whether it says something about this device */
+    measure(draw, gap, counts, isWarming) {
+      if (timer && query && !pending) {
+        pending = query;
+        query = null;
+      }
+      if (pending && gl.getQueryParameter(pending, gl.QUERY_RESULT_AVAILABLE)) {
+        if (!gl.getParameter(timer.GPU_DISJOINT_EXT) && counts)
+          chipTimes.push(gl.getQueryParameter(pending, gl.QUERY_RESULT) / 1e6);
+        gl.deleteQuery(pending);
+        pending = null;
+      }
+      const measured = timer && !pending ? gl.createQuery() : null;
+      if (measured) gl.beginQuery(timer.TIME_ELAPSED_EXT, measured);
+      const start = performance.now();
+      try {
+        draw();
+      } finally {
+        if (measured) {
+          gl.endQuery(timer.TIME_ELAPSED_EXT);
+          query = measured;
+        }
+      }
+      if (isWarming) forget();
+      else if (counts) {
+        pageTimes.push(performance.now() - start);
+        gaps.push(gap);
+      }
+    },
+  };
+};
+
+export function makeLoop(world, drawFrame) {
+  const { canvas, quality, resize, rig, view } = world,
+    governor = makeGovernor(world);
+  let last = 0,
+    isRunning = false;
+
+  // full pace while something near is moving, slower when the picture hardly changes, faster while you drag if there is room
+  const paceNow = (now) => {
+    const isDragged = rig.pointers.size > 0,
+      cost = governor.cost();
+    if (isDragged && cost && cost < 11) return 60;
+    const isMoving =
+      rig.flight || isDragged || now < rig.busyUntil || rig.following || Math.hypot(...rig.slide) > 0.3 || rig.depth > 0;
+    return isMoving || world.city.isLoading() || view.d < 6000 ? quality.fps : 15;
+  };
+  const loop = (now) => {
+    if (!isRunning) return;
     requestAnimationFrame(loop);
     if (document.hidden) {
       last = 0;
       return;
     }
-    // full pace while something near is moving, slower when the picture hardly changes, faster while you drag if there is room
-    const active =
-        cs.fly ||
-        K.camera.ptr.size ||
-        now < cs.busyT ||
-        cs.follow ||
-        Math.hypot(...cs.vel) > 0.3 ||
-        K.city.info.waiting ||
-        cs.deep > 0,
-      fps = K.camera.ptr.size && ms && ms < 11 ? 60 : active || view.d < 6000 ? Q.fps : 15;
+    const fps = paceNow(now);
     if (now - last < 1000 / fps - 4) return;
-    const gap = last ? now - last : 33,
-      dt = Math.min(0.1, gap / 1000);
+    const gap = last ? now - last : 33;
     last = now;
-    // before the picture is drawn: another size empties it
-    if (gaps.length > 45) govern(now);
-    const count = !K.warming && gap < 400 && fps == Q.fps; // only frames at full pace say something about this device
-    if (tq && query && !pending) {
-      pending = query;
-      query = null;
-    }
-    if (pending && gl.getQueryParameter(pending, gl.QUERY_RESULT_AVAILABLE)) {
-      if (!gl.getParameter(tq.GPU_DISJOINT_EXT) && count) gpu.push(gl.getQueryParameter(pending, gl.QUERY_RESULT) / 1e6);
-      gl.deleteQuery(pending);
-      pending = null;
-    }
-    const m = tq && !pending ? gl.createQuery() : null;
-    if (m) gl.beginQuery(tq.TIME_ELAPSED_EXT, m);
-    const t0 = performance.now();
-    try {
-      frame(now, dt);
-    } finally {
-      if (m) {
-        gl.endQuery(tq.TIME_ELAPSED_EXT);
-        query = m;
-      }
-    }
-    if (K.warming) gaps.length = gpu.length = cpu.length = 0;
-    else if (count) {
-      cpu.push(performance.now() - t0);
-      gaps.push(gap);
-    }
-  }
+    governor.decide(now); // before the picture is drawn: another size empties it
+    const counts = !world.isWarming && gap < 400 && fps == quality.fps;
+    governor.measure(() => drawFrame(now, Math.min(0.1, gap / 1000)), gap, counts, world.isWarming);
+  };
+
+  // another size empties the picture: draw it again before it is shown
+  new ResizeObserver(() => {
+    resize();
+    if (isRunning && !document.hidden) drawFrame(performance.now(), 0);
+  }).observe(canvas);
+  canvas.addEventListener('webglcontextrestored', governor.restart);
 
   return {
+    cost: governor.cost,
     start() {
-      if (running) return;
-      running = true;
-      size();
+      if (isRunning) return;
+      isRunning = true;
+      resize();
       requestAnimationFrame(loop);
     },
     stop() {
-      running = false;
+      isRunning = false;
     },
-    // wait until the graphics chip is done, for measuring
-    finish() {
-      gl.finish();
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-    },
-    cost: () => ms,
   };
 }

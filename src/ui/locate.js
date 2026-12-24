@@ -1,65 +1,62 @@
-/* Where the person is: a blue dot on the map, and a starting point. The position stays on the device. */
-import { M, st } from '../state.js';
+import { scene, state } from '../state.js';
 import { t } from '../i18n/index.js';
-import { $, phone, still } from './base.js';
+import { $, isPhone, reducedMotion } from './base.js';
+import { showMessage } from './view.js';
 
-const EDGE = 45000; // metres from the middle of Bengaluru
-let watch = null;
+const MAX_DISTANCE = 45000; // metres from the middle of Bengaluru
+let watchId = null;
 
-const read = (p) => {
-  const x = (p.coords.longitude - 77.5929) * 108480,
-    z = -(p.coords.latitude - 12.9757) * 110640;
-  if (Math.hypot(x, z) > EDGE) return null;
-  return (st.me = { x, z, r: Math.min(1500, p.coords.accuracy || 30) });
+const keepPosition = ({ coords }) => {
+  const x = (coords.longitude - 77.5929) * 108480,
+    z = (12.9757 - coords.latitude) * 110640;
+  if (Math.hypot(x, z) > MAX_DISTANCE) return null;
+  return (state.position = { x, z, r: Math.min(1500, coords.accuracy || 30) });
 };
 export const showMe = () => {
-  M?.me(st.me);
-  $('loc').setAttribute('aria-pressed', !!st.me);
+  scene?.me(state.position);
+  $('loc').setAttribute('aria-pressed', Boolean(state.position));
 };
-// browsers tell the position only to pages that come over https (or from this computer)
-export const canLocate = () => !!navigator.geolocation && isSecureContext;
-// asks the device. Answers {x, z}, or {why: what to tell}
-export const locate = () =>
-  new Promise((ok) => {
-    if (!canLocate()) return ok({ why: t('Your location isn’t available. Choose a starting station.') });
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        const q = read(p);
-        if (!q) return ok({ why: t('You seem to be outside Bengaluru. Choose a starting station.') });
-        // from now on the dot follows
-        if (watch === null)
-          watch = navigator.geolocation.watchPosition(
-            (p) => {
-              if (read(p)) showMe();
-            },
-            () => {},
-            { maximumAge: 15000 },
-          );
-        showMe();
-        ok(q);
-      },
-      (e) =>
-        ok({
-          why:
-            e.code == 1
-              ? t('This site may not use your location. Allow it in the browser, or choose a starting station.')
-              : t('Your location isn’t available. Choose a starting station.'),
-        }),
-      { timeout: 9000, maximumAge: 60000 },
-    );
-  });
-// the button on the map: go and look where I am
-export const whereAmI = async (say) => {
-  if (!M) return;
-  M.poke();
-  const at = [st.v, M.touched];
+const keepWatching = () => {
+  const update = (fix) => {
+    if (keepPosition(fix)) showMe();
+  };
+  watchId ??= navigator.geolocation.watchPosition(update, () => {}, { maximumAge: 15000 });
+};
+
+// browsers share the position only with https pages and localhost
+export const canLocate = () => Boolean(navigator.geolocation) && isSecureContext;
+const readPosition = () =>
+  new Promise((resolve, reject) =>
+    navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 9000, maximumAge: 60000 }),
+  );
+/** The position { x, z }, or { problem } in words */
+export const locate = async () => {
+  if (!canLocate()) return { problem: t('Your location isn’t available. Choose a starting station.') };
+  try {
+    const position = keepPosition(await readPosition());
+    if (!position) return { problem: t('You seem to be outside Bengaluru. Choose a starting station.') };
+    keepWatching();
+    showMe();
+    return position;
+  } catch (error) {
+    if (error.code == 1)
+      return { problem: t('This site may not use your location. Allow it in the browser, or choose a starting station.') };
+    return { problem: t('Your location isn’t available. Choose a starting station.') };
+  }
+};
+
+export const whereAmI = async () => {
+  if (!scene) return;
+  scene.poke();
+  const { view } = state,
+    { touched } = scene;
   $('loc').classList.add('wait');
-  const p = await locate();
+  const position = await locate();
   $('loc').classList.remove('wait');
-  if (p.x === undefined) return say(p.why);
-  if (st.v != at[0] || M.touched != at[1]) return; // looking at something else by now: the dot is enough
-  M.unfollow();
-  M.poke();
-  M.cut = 0;
-  M.goTo({ x: p.x, z: p.z, d: phone() ? 1500 : 1200, p: 0.8, a: 0 }, still ? 1 : undefined);
+  if (position.problem) return showMessage(position.problem);
+  if (state.view != view || scene.touched != touched) return; // looking at something else by now: the dot is enough
+  scene.unfollow();
+  scene.poke();
+  scene.cutaway = false;
+  scene.goTo({ x: position.x, z: position.z, d: isPhone() ? 1500 : 1200, p: 0.8, a: 0 }, reducedMotion ? 1 : undefined);
 };

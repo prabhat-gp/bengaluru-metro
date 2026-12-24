@@ -1,4 +1,4 @@
-/* Kannada. The key is the English text of the app; {blanks} stay as they are. */
+// Kannada. The keys are the English texts of the app; {blanks} stay as they are
 export default {
   words: {
     'About this app': 'ಈ ಆ್ಯಪ್ ಬಗ್ಗೆ',
@@ -297,7 +297,6 @@ export default {
     'No trains run between these at that time.': 'ಆ ಸಮಯದಲ್ಲಿ ಇವುಗಳ ನಡುವೆ ರೈಲುಗಳಿಲ್ಲ.',
     '{station} is the best station for {place}, so no train is needed.': '{place}: ಉತ್ತಮ ನಿಲ್ದಾಣ {station}, ಹಾಗಾಗಿ ರೈಲು ಬೇಕಿಲ್ಲ.',
     'On foot it’s about {time}.': 'ನಡೆದರೆ ಸುಮಾರು {time}.',
-    'this morning': 'ಇಂದು ಬೆಳಿಗ್ಗೆ',
     'Nothing gets you there by then. These are the first trains that go.': 'ಆ ಹೊತ್ತಿಗೆ ತಲುಪಲು ರೈಲು ಇಲ್ಲ. ಇವು ಮೊದಲ ರೈಲುಗಳು.',
     'The metro is closed then': 'ಆಗ ಮೆಟ್ರೊ ಮುಚ್ಚಿರುತ್ತದೆ',
     'The metro is closed now': 'ಈಗ ಮೆಟ್ರೊ ಮುಚ್ಚಿದೆ',

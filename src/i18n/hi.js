@@ -1,4 +1,4 @@
-/* Hindi. The key is the English text of the app; {blanks} stay as they are. */
+// Hindi. The keys are the English texts of the app; {blanks} stay as they are
 export default {
   words: {
     'About this app': 'इस ऐप के बारे में',
@@ -298,7 +298,6 @@ export default {
     '{station} is the best station for {place}, so no train is needed.':
       '{place} के लिए सबसे अच्छा स्टेशन {station} ही है, इसलिए ट्रेन की ज़रूरत नहीं।',
     'On foot it’s about {time}.': 'पैदल लगभग {time}।',
-    'this morning': 'आज सुबह',
     'Nothing gets you there by then. These are the first trains that go.': 'तब तक पहुँचने के लिए कोई ट्रेन नहीं है। ये पहली ट्रेनें हैं।',
     'The metro is closed then': 'उस समय मेट्रो बंद रहती है',
     'The metro is closed now': 'मेट्रो अभी बंद है',

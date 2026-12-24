@@ -1,70 +1,59 @@
-/* Lets the app open without network, for example on an underground platform. The build fills in FILES and the versions (vite.config.js).
-   The dev server does not use this file. */
-const MINE = 'metro3d-',
-  APP = `${MINE}app-__VERSION__`,
-  CITY = `${MINE}city-__DATA__`, // the parts of the city somebody has seen
-  FILES = ['__FILES__'];
+// The build fills in the files and the two versions, see vite.config.js
+const PREFIX = 'metro3d-',
+  APP = `${PREFIX}app-__VERSION__`,
+  CITY = `${PREFIX}city-__DATA__`,
+  FILES = ['__FILES__'],
+  SLOW_NETWORK = 2500; // milliseconds
 
-self.addEventListener('install', (e) => e.waitUntil(caches.open(APP).then((c) => c.addAll(FILES))));
-
-// A new version waits until the last tab of the old one is closed, so an open page never gets files that don't fit it.
-self.addEventListener('activate', (e) =>
-  e.waitUntil(
-    (async () => {
-      for (const k of await caches.keys()) if (k.startsWith(MINE) && k != APP && k != CITY) await caches.delete(k);
-      await self.clients.claim();
-    })(),
-  ),
-);
-
-// the page: the newest one, or the kept one when the network is gone, broken or very slow
-const page = async (r) => {
-  const own = await (await caches.open(APP)).match('./'),
-    net = fetch(r);
-  if (!own) return net;
-  const fresh = net.then(
-    (a) => (a.ok || a.type == 'opaqueredirect' ? a : own),
-    () => own,
-  );
-  return Promise.race([fresh, new Promise((ok) => setTimeout(() => ok(own), 2500))]);
+const keepApp = async () => (await caches.open(APP)).addAll(FILES);
+const dropOldVersions = async () => {
+  for (const name of await caches.keys()) if (name.startsWith(PREFIX) && name != APP && name != CITY) await caches.delete(name);
+  await self.clients.claim();
 };
 
-// files with a version in their name never change: the kept copy is always right
-const kept = async (e, name, r) => {
-  const c = await caches.open(name),
-    hit = await c.match(r, { ignoreVary: true });
-  if (hit) return hit;
-  const a = await fetch(r);
-  if (a.ok) e.waitUntil(c.put(r, a.clone()).catch(() => {})); // no space left: it works without
-  return a;
-};
-
-// where a file is kept; null: not our business
-const place = (u) =>
-  u.origin != self.location.origin
-    ? null
-    : u.pathname.includes('/data/city/')
-      ? CITY
-      : u.search.startsWith('?v=') || u.pathname.includes('/assets/')
-        ? APP
-        : null;
-
-self.addEventListener('fetch', (e) => {
-  const r = e.request,
-    name = place(new URL(r.url));
-  if (r.method != 'GET') return;
-  if (r.mode == 'navigate') e.respondWith(page(r));
-  else if (name) e.respondWith(kept(e, name, r));
-});
-
-// what the page had loaded before this was running
-self.addEventListener('message', (e) =>
-  e.waitUntil(
-    Promise.all(
-      e.data.map(async (u) => {
-        const name = place(new URL(u));
-        if (name) await kept(e, name, u).catch(() => {});
-      }),
+/** The newest page, or the one kept here when the network is gone or slow */
+const pageFor = async (request) => {
+  const kept = await (await caches.open(APP)).match('./'),
+    network = fetch(request);
+  if (!kept) return network;
+  const newest = network.then(
+      (response) => (response.ok || response.type == 'opaqueredirect' ? response : kept),
+      () => kept,
     ),
-  ),
-);
+    tooSlow = new Promise((resolve) => setTimeout(() => resolve(kept), SLOW_NETWORK));
+  return Promise.race([newest, tooSlow]);
+};
+
+/** Files with a version in their address never change, so each is loaded only once */
+const fileFor = async (request, cacheName, event) => {
+  const cache = await caches.open(cacheName),
+    kept = await cache.match(request, { ignoreVary: true });
+  if (kept) return kept;
+  const response = await fetch(request);
+  if (response.ok) event.waitUntil(cache.put(request, response.clone()).catch(() => {})); // no space left
+  return response;
+};
+const cacheFor = ({ origin, pathname, search }) => {
+  if (origin != self.location.origin) return null;
+  if (pathname.includes('/data/city/')) return CITY;
+  return search.startsWith('?v=') || pathname.includes('/assets/') ? APP : null;
+};
+
+self.addEventListener('install', (event) => event.waitUntil(keepApp()));
+// no skipWaiting: an open page must never get files of another version
+self.addEventListener('activate', (event) => event.waitUntil(dropOldVersions()));
+self.addEventListener('fetch', (event) => {
+  const { request } = event,
+    cacheName = cacheFor(new URL(request.url));
+  if (request.method != 'GET') return;
+  if (request.mode == 'navigate') event.respondWith(pageFor(request));
+  else if (cacheName) event.respondWith(fileFor(request, cacheName, event));
+});
+// the page sends the addresses of what it had loaded before this worker ran
+self.addEventListener('message', (event) => {
+  const keep = async (address) => {
+    const cacheName = cacheFor(new URL(address));
+    if (cacheName) await fileFor(address, cacheName, event).catch(() => {});
+  };
+  event.waitUntil(Promise.all(event.data.map(keep)));
+});

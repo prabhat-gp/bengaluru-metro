@@ -1,323 +1,269 @@
-import * as T from 'three';
+import * as THREE from 'three';
+import { clamp, smooth } from './math.js';
 import { makeCore } from './core.js';
 import { makeLight } from './light.js';
 import { makeSolids } from './solids.js';
-import { makeGround } from './ground.js';
-import { makeCity } from './city.js';
-import { makeTracks } from './tracks.js';
-import { makeStations } from './stations.js';
-import { makeTunnels } from './tunnels.js';
-import { makeLandmarks } from './landmarks.js';
-import { makeCamera } from './camera.js';
-import { makeTrains } from './trains.js';
-import { makeOverlay } from './overlay.js';
-import { makeLabels } from './labels.js';
-import { makeCrossing } from './crossing.js';
-import { makePeople } from './people.js';
-import { makeStops } from './stops.js';
+import { makeGround } from './city/ground.js';
+import { makeTrackShapes } from './metro/track-shape.js';
+import { makeCity } from './city/city.js';
+import { makeTracks } from './metro/tracks.js';
+import { makeStations } from './metro/stations.js';
+import { makeTunnels } from './metro/tunnels.js';
+import { makeLandmarks } from './city/landmarks/index.js';
+import { makeTrains } from './metro/trains.js';
+import { makePeople } from './metro/people.js';
+import { makeStopView } from './camera/stop-view.js';
+import { makeCamera, newRig } from './camera/camera.js';
+import { makeOverlay } from './overlay/overlay.js';
+import { makeLabels } from './overlay/labels.js';
+import { makePicking } from './overlay/picking.js';
+import { listenToGestures } from './camera/gestures.js';
+import { makeCrossing } from './camera/crossing.js';
 import { makeWarm } from './warm.js';
 import { makeLoop } from './loop.js';
+import screenVertex from './shaders/screen.vert.glsl?raw';
+import blackoutFragment from './shaders/blackout.frag.glsl?raw';
+import backdropFragment from './shaders/backdrop.frag.glsl?raw';
 
-/* The 3D view. Puts the parts together, draws one frame, and offers the rest of the app a small set of functions.
-   canvas: where to draw; labelBox: element for the names on the map; data: what core/data.js loaded; plan: the trip planner. */
-export function makeScene(canvas, labelBox, data, plan, opt = {}) {
-  const K = makeCore(canvas, data, plan, opt),
-    { R, scene, cam, U, Q, PX, RES, focus, mat, paint, add } = K;
-  K.file = opt.file || ((name) => 'data/' + name); // where a data file is
-  K.fr = new T.Frustum();
-  K.sph = new T.Sphere();
-  K.VP = new T.Matrix4();
-  // the clock of the city: the real time, or a time somebody picked
-  const clock = (K.clock = { ...plan.now(), speed: 1, live: true });
-  // where the camera looks: point on the ground, height of it, distance, tilt, direction
-  const view = (K.view = { x: 0, y: 0, z: 0, d: 6000, p: 0.5, a: 0.6 });
-  // what the camera is doing
-  const cs = (K.cs = {
-    fly: null,
-    follow: null, // the train it follows
-    lastF: null,
-    cabin: 0, // 1: in the driver's seat
-    cab: 0,
-    lift: 0,
-    liftT: 0,
-    dirT: 0,
-    lastBlock: 0,
-    cut: 0, // 1: look into an underground station
-    wasCut: 0,
-    deep: 0, // above 0.5 the camera is below the ground
-    deepT: 0,
-    vel: [0, 0],
-    touched: 0,
-    busyT: 0,
-    farD: 110000,
-    shift: 0, // how far the middle of the picture is moved aside for the panel, as a share of the screen
-    shiftY: 0,
-    shiftNow: 0,
-    shiftYNow: 0,
-  });
-  // what is shown on top: marked stations, the route, future lines up to a year, the exit to take
-  const sel = (K.sel = {
-    marked: new Set(),
-    only: null,
-    futYear: 0,
-    routeR: [],
-    routeLines: new Set(),
-    lit: null,
-    mine: new Set(),
-  });
-  const on = (K.on = {}); // the app puts its own functions here: pick, move, avoid, frame ...
+const DAY = 86400,
+  INDIA = 19800, // seconds ahead of universal time
+  CLEAR_COLOUR = new THREE.Color().setRGB(0.052, 0.055, 0.063, THREE.LinearSRGBColorSpace),
+  BELOW = 1; // the layer of what is drawn below the ground
 
-  const light = makeLight(K);
-  makeSolids(K);
-  const ground = makeGround(K);
-  const city = (K.city = makeCity(K));
-  const tracks = makeTracks(K);
-  const stations = makeStations(K);
-  const below = (K.below = makeTunnels(K));
-  makeLandmarks(K);
-  const trains = makeTrains(K);
-  const people = makePeople(K);
-  const stops = (K.stops = makeStops(K));
-  const camera = (K.camera = makeCamera(K));
-  const overlay = makeOverlay(K);
-  const labels = makeLabels(K, labelBox);
-  K.pick = labels.pick;
-  const crossing = makeCrossing(K);
-
-  // a picture over the whole screen: the dip to black between city and tunnel, and the background behind a cut-open station
-  const full = (fs, order, u = {}) => {
-    const o = add(
-      new T.PlaneGeometry(2, 2),
-      mat(`varying vec2 u;void main(){u=position.xy;gl_Position=vec4(position.xy,0.,1.);}`, fs, { ...paint }, u),
-      order,
-    );
-    o.layers.enable(1);
-    o.visible = false;
-    return o;
+// pictures over the whole screen: the dip to black between city and tunnel, and the background behind a cut-open station
+const makeScreens = ({ makeMaterial, addMesh, groundPaint }) => {
+  const add = (fragment, order, uniforms) => {
+    const mesh = addMesh(new THREE.PlaneGeometry(2, 2), makeMaterial(screenVertex, fragment, groundPaint, uniforms), order);
+    mesh.layers.enable(BELOW);
+    mesh.visible = false;
+    return mesh;
   };
-  const veil = full(`uniform float uA;void main(){gl_FragColor=vec4(.012,.013,.016,uA);}`, 999, { uA: { value: 0 } }),
-    backM = full(
-      `varying vec2 u;void main(){gl_FragColor=vec4(mix(vec3(.055,.06,.072),vec3(.115,.125,.15),smoothstep(-1.,1.,u.y)),1.);}`,
-      -20,
-    );
-  R.setClearColor(new T.Color().setRGB(0.052, 0.055, 0.063, T.LinearSRGBColorSpace), 1);
+  const uOpacity = { value: 0 };
+  return { blackout: add(blackoutFragment, 999, { uOpacity }), uOpacity, backdrop: add(backdropFragment, -20) };
+};
 
-  let frames = 0,
-    dark0 = false,
-    today = 0; // the day of the picture before, while the clock follows the real time
-  function frame(now, dt, dry) {
-    U.uTime.value = (now / 1000) % 4000;
+/**
+ * The 3D view: puts its parts together, draws a frame, and offers the rest of the app a small set of functions.
+ * canvas: where to draw. labelBox: the element for the names on the map. data: what core/data.js loaded. fileUrl(name): where a data file is
+ */
+export function makeScene(canvas, labelBox, data, planner, fileUrl) {
+  const world = makeCore(canvas, data, planner),
+    { renderer, scene, camera, uniforms, screen, pixelSize, softness } = world,
+    clock = { ...planner.now(), speed: 1, live: true }, // the real time, or one that somebody picked
+    // where the camera looks: a point on the ground and its height, distance, tilt, direction
+    view = { x: 0, y: 0, z: 0, d: 6000, p: 0.5, a: 0.6 },
+    rig = newRig(),
+    // what is marked on the map. only: just these stations. route: its bands. exit: the one to take. tripRuns: the trains of this trip
+    shown = { marked: new Set(), only: null, futureYear: 0, route: [], routeLines: new Set(), exit: null, tripRuns: new Set() },
+    on = {}; // the app puts its own functions here: land, avoid, pick, move, frame
+  Object.assign(world, { fileUrl, clock, view, rig, shown, on });
+
+  // each part adds to the world what the ones after it need
+  const light = makeLight(world);
+  makeSolids(world);
+  const ground = makeGround(world);
+  makeTrackShapes(world);
+  const city = (world.city = makeCity(world)),
+    tracks = makeTracks(world),
+    stations = makeStations(world),
+    tunnels = (world.tunnels = makeTunnels(world));
+  makeLandmarks(world);
+  const trains = makeTrains(world),
+    people = makePeople(world),
+    stopView = (world.stopView = makeStopView(world));
+  makeCamera(world);
+  const overlay = makeOverlay(world),
+    labels = makeLabels(world, labelBox);
+  world.pickAt = makePicking(world, labels);
+  listenToGestures(world);
+  const crossing = makeCrossing(world),
+    { blackout, uOpacity, backdrop } = makeScreens(world);
+  renderer.setClearColor(CLEAR_COLOUR, 1);
+
+  let liveDay = 0; // of the picture before, while the clock shows the real time
+  const nextDay = (days) => {
+    if (rig.following) rig.following.offset += DAY * days; // the train is still on yesterday's trip
+  };
+  const moveClock = (dt) => {
     if (clock.live) {
-      Object.assign(clock, plan.now(), { t: (Date.now() / 1000 + 19800) % 86400 });
-      if (today && cs.follow) cs.follow.off += 86400 * (clock.day - today); // midnight: the train is still on yesterday's trip
-      today = clock.day;
-    } else {
-      today = 0;
-      clock.t += dt * clock.speed * stops.pace();
-      if (clock.t >= 86400) {
-        clock.t -= 86400;
-        clock.day++;
-        if (cs.follow) cs.follow.off += 86400;
-      }
+      Object.assign(clock, planner.now(), { t: (Date.now() / 1000 + INDIA) % DAY });
+      if (liveDay) nextDay(clock.day - liveDay);
+      liveDay = clock.day;
+      return;
     }
+    liveDay = 0;
+    clock.t += dt * clock.speed * stopView.pace();
+    if (clock.t < DAY) return;
+    clock.t -= DAY;
+    clock.day++;
+    nextDay(1);
+  };
+  /** Moves everything on by dt seconds and draws it. now: in milliseconds */
+  const drawFrame = (now, dt, isOnlyPrepared = false) => {
+    uniforms.uTime.value = (now / 1000) % 4000;
+    moveClock(dt);
     trains.update();
     light.update(dt, clock);
-    const inside = camera.update(now, dt),
-      W = canvas.clientWidth,
-      H = canvas.clientHeight;
-    K.skyMesh.material.uniforms.uInv.value.copy(K.VP).invert();
-    U.uDen.value = 1 / Math.max(1, view.d / 3600);
-    RES.value.set(W, H);
-    K.dist = view.d;
-    city.update(K.fr, view, now, dt, !cs.fly && now - cs.touched > 300); // goes on while below, so the city is there on the way out
-    if (inside) {
-      camera.ride(W, H);
-      below.update(K.fr, cam.position, camera.lights(), cs.cut ? { x: focus.x, z: focus.z, h: R.domElement.height } : null);
-    }
-    backM.visible = inside && !!cs.cut;
-    PX.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / H;
-    const far = Math.max(0, Math.min(1, (view.d - 5000) / 16000));
-    K.soft.value = far * far * (3 - 2 * far);
-    ground.draw(view.d);
-    if (!inside) {
-      tracks.draw(view);
+    const isBelow = rig.update(now, dt);
+    light.drawSky();
+    city.draw(now, dt); // also while below, so the city is there on the way out
+    if (isBelow) rig.rideBelow();
+    uniforms.uHazeDensity.value = 1 / Math.max(1, view.d / 3600);
+    pixelSize.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / screen.height;
+    softness.value = smooth(clamp((view.d - 5000) / 16000));
+
+    ground.draw();
+    if (isBelow) tunnels.draw();
+    else {
+      tracks.draw();
       stations.draw(now);
     }
-    trains.draw(inside);
+    trains.draw(isBelow);
     people.update();
     overlay.draw();
-    const night = U.uNight.value > 0.45 || inside;
-    if (night != dark0) labelBox.classList.toggle('night', (dark0 = night));
-    labels.draw(now, W, H, inside);
-    const dark = 1 - Math.abs(2 * cs.deep - 1);
-    veil.visible = dark > 0.004;
-    veil.material.uniforms.uA.value = dark;
-    trains.carU.uUnder.value = inside ? 1 : 0;
-    cam.layers.set(inside ? 1 : 0);
-    if (dry) return; // only to see what would be drawn
-    warm.draw();
-    R.info.reset();
-    R.clear();
-    R.render(scene, cam);
-    frames++;
+    labelBox.classList.toggle('night', uniforms.uNight.value > 0.45 || isBelow);
+    labels.draw(now, isBelow);
+    backdrop.visible = isBelow && rig.cutaway;
+    uOpacity.value = 1 - Math.abs(2 * rig.depth - 1);
+    blackout.visible = uOpacity.value > 0.004;
+    camera.layers.set(isBelow ? BELOW : 0);
+
+    if (isOnlyPrepared) return;
+    warm.drawWaiting();
+    renderer.info.reset();
+    renderer.clear();
+    renderer.render(scene, camera);
     on.frame?.(now);
-  }
-  const loop = makeLoop(K, frame),
-    warm = makeWarm(K);
+  };
+  const warm = makeWarm(world),
+    loop = makeLoop(world, drawFrame);
   light.update(1, clock);
 
   return {
-    Q,
-    U,
-    R,
-    K,
     view,
     clock,
-    city,
-    plan,
     on,
-    LN: K.LN,
-    COL: K.COL,
-    LEVELS: K.LEVELS,
-    setLevel: K.setLevel,
-    size: K.size,
-    spot: K.spot,
-    deck: stations.deck, // how high the foot bridges of a station are
-    area: K.area,
-    draw: frame,
-    ...loop,
-    // before start(): makes the first picture ready without holding up the page
+    district: world.district,
+
+    /** Before start(): makes the first picture ready without holding up the page */
     async ready() {
-      K.size();
-      frame(performance.now(), 0.03, true);
-      await warm.first();
+      world.resize();
+      drawFrame(performance.now(), 0.03, true);
+      await warm.warmFirst();
     },
-    warm: warm.others,
-    // camera
-    goTo: camera.goTo,
-    fit: camera.fit,
-    frame: camera.frame,
-    follow: camera.follow,
-    unfollow: camera.unfollow,
-    glide: camera.glide,
-    release: camera.release,
-    bestView: camera.bestView,
-    clearness: camera.clearness,
-    zoom: camera.zoom,
-    rot: camera.rot,
-    panBy: camera.panBy,
-    poke: camera.poke,
-    posOf: camera.posOf,
-    headingOf: camera.headingOf,
-    heading: () => view.a + (cs.follow ? cs.follow.h || 0 : 0),
-    rel: (off) => clock.t + (cs.follow ? cs.follow.off : off),
+    warm: warm.warmOthers,
+    start: loop.start,
+    stop: loop.stop,
+
+    goTo: rig.goTo,
+    frame: rig.frame,
+    follow: rig.follow,
+    unfollow: rig.unfollow,
+    release: rig.release,
+    glide: rig.glide,
+    poke: rig.poke,
+    bestView: rig.bestView,
+    positionOf: rig.placeOf,
+    heading: () => view.a + (rig.following?.heading || 0),
     get following() {
-      return cs.follow;
-    },
-    get flying() {
-      return !!cs.fly;
+      return rig.following;
     },
     get touched() {
-      return cs.touched;
+      return rig.touched;
     },
-    get deep() {
-      return cs.deep;
+    get driverView() {
+      return rig.driverView;
     },
-    set cabin(v) {
-      cs.cabin = v;
+    set driverView(isOn) {
+      rig.driverView = isOn;
     },
-    get cabin() {
-      return cs.cabin;
+    /** Looks into an underground station */
+    get cutaway() {
+      return rig.cutaway;
     },
-    set cut(v) {
-      cs.cut = v ? 1 : 0;
+    set cutaway(isOn) {
+      rig.cutaway = isOn;
     },
-    get cut() {
-      return cs.cut;
+    /** How far out the view can go. It only grows */
+    set maxDistance(metres) {
+      rig.maxDistance = Math.max(rig.maxDistance, metres);
     },
-    set far(d) {
-      cs.farD = Math.max(cs.farD, d);
+    get shiftX() {
+      return rig.shiftX;
     },
-    // the part of the screen the panel leaves free: the middle of the picture moves there
-    aside(x, y, now) {
-      cs.shift = x;
-      cs.shiftY = y;
-      if (now) {
-        cs.shiftNow = x;
-        cs.shiftYNow = y;
-      }
+    get shiftY() {
+      return rig.shiftY;
     },
-    // what is shown
+    /** Moves the middle of the picture to the part of the screen that the panel leaves free. x, y: shares of the screen */
+    shiftMiddle(x, y, atOnce) {
+      Object.assign(rig, { shiftX: x, shiftY: y });
+      if (atOnce) Object.assign(rig, { shiftXNow: x, shiftYNow: y });
+    },
+    /** A followed train is let go when the map is dragged */
+    set releaseOnDrag(isOn) {
+      world.releaseOnDrag = isOn;
+    },
+    /** The view turns slowly around a followed train */
+    set slowTurn(isOn) {
+      world.slowTurn = isOn;
+    },
+
+    setRoute: overlay.setRoute,
     setWalks: overlay.setWalks,
     setTags: labels.setTags,
-    me: labels.setMe,
+    me: labels.showMe,
+    renameLabels: labels.rename,
+    openRoof: stopView.openRoof,
+    setMarked(stations) {
+      shown.marked = new Set(stations || []);
+    },
+    showOnly(stations) {
+      shown.only = stations ? new Set(stations) : null;
+    },
+    setTripRuns(runs) {
+      shown.tripRuns = new Set(runs || []);
+    },
+    showExit(exit) {
+      shown.exit = exit || null;
+    },
+    get futureYear() {
+      return shown.futureYear;
+    },
+    set futureYear(year) {
+      shown.futureYear = year;
+    },
+
     crossing,
-    setRoute(legs) {
-      overlay.setRoute(legs);
-      sel.routeLines = new Set((legs || []).map((l) => l[0]));
-    },
-    mark(l) {
-      sel.marked = new Set(l || []);
-    },
-    setOnly(l) {
-      sel.only = l ? new Set(l) : null;
-    },
-    // the trains of the trip on screen: they get a mark of their own
-    mine(trips) {
-      sel.mine = new Set(trips || []);
-    },
-    open: stops.open,
-    exit(e) {
-      sel.lit = e || null;
-    },
-    set future(y) {
-      sel.futYear = y;
-    },
-    get future() {
-      return sel.futYear;
-    },
-    pick: labels.pick,
-    reword: labels.reword,
-    px2: labels.px2,
-    // time and light
+    trainInfo: trains.describe,
+    bridgeHeight: stations.bridgeHeight,
+    platformsOf: (station) => world.platforms[station],
+    isUnderground: (station) => world.platforms[station][0].y < 0,
+    loadCityAround: city.loadAround,
+
     setTime(day, t) {
-      clock.live = false;
-      clock.day = day;
-      clock.t = t;
-      trains.stale();
+      Object.assign(clock, { live: false, day, t });
+      trains.forget();
     },
     setLive() {
-      clock.live = true;
-      clock.speed = 1;
-      trains.stale();
+      Object.assign(clock, { live: true, speed: 1 });
+      trains.forget();
     },
-    set mode(v) {
-      light.mode = v;
-    },
+    /** 'auto', or a light that was picked: 'day', 'dusk', 'night' */
     get mode() {
       return light.mode;
     },
-    get alt() {
-      return light.alt;
+    set mode(mode) {
+      light.mode = mode;
     },
+    /** Changes the light at once and not softly */
     snapLight() {
       light.shown = null;
     },
-    trainInfo: trains.info,
-    get trains() {
-      return trains.drawn.length;
+    get isNight() {
+      return uniforms.uNight.value > 0.5;
     },
-    get stats() {
-      return {
-        scale: +Q.scale.toFixed(2),
-        level: Q.level,
-        ms: +loop.cost().toFixed(1),
-        tris: R.info.render.triangles,
-        calls: R.info.render.calls,
-        ...city.info,
-        people: people.count,
-        frames,
-      };
+    get sunDirection() {
+      return rig.sunDirection();
     },
   };
 }

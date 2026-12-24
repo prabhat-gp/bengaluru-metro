@@ -1,308 +1,335 @@
-/* What the map shows for every screen: where the camera goes, and the signs, walks and marks that belong to it. */
-import { N, P, S, M, st } from '../state.js';
+import { network, planner, stations, scene, state } from '../state.js';
 import { t } from '../i18n/index.js';
-import { esc, phone, sideways, still, inset } from './base.js';
-import { IC } from './icons.js';
-import { trip, ends, legsOf, nameOf } from './trip.js';
-import { barTop, panelBox } from './sheet.js';
+import { esc, isPhone, isSideways, reducedMotion, safeInset } from './base.js';
+import { icons } from './icons.js';
+import { currentTrip, tripEnds, routeLegs, endName } from './trip.js';
+import { rideBarTop, panelBox } from './sheet.js';
 
-const fly = (v, ms) => M.goTo(v, still ? 1 : ms);
+// A view of the city: x, z the point to look at, y its height, d the distance, p the tilt and a the direction, in radians
+const fly = (view, ms) => scene.goTo(view, reducedMotion ? 1 : ms);
+const flyTo = (points, { min, tilt, direction = 0, room = mapRoom() }, ms) =>
+  fly(scene.frame(points, { p: tilt, a: direction, min, free: room }), ms);
 
-/* the part of the screen that nothing covers, less x at the sides, "top" above and "low" below */
-export const room = (x = 0, top = 0, low = 0) => {
-  const b = panelBox(),
-    bar = barTop();
-  if (phone())
+/** The part of the screen that is free for the map. sides, above, below: room to leave for signs */
+export const mapRoom = (sides = 0, above = 0, below = 0) => {
+  const panel = panelBox(),
+    rideBar = rideBarTop(),
+    panelRight = panel.width ? panel.right : 0,
+    margin = sides * 0.6,
+    zoomButtons = sides > 50 ? 10 : 0;
+  if (isPhone())
     return {
-      free: {
-        l: 12 + x * 0.6,
-        r: innerWidth - 12 - x * 0.6 - (x > 50 ? 10 : 0), // signs keep clear of the buttons at the lower right
-        t: 58 + top + inset('t'),
-        b: Math.max(170, (bar ?? innerHeight - b.height) - 16 - low),
-      },
+      left: 12 + margin,
+      right: innerWidth - 12 - margin - zoomButtons,
+      top: 58 + above + safeInset('t'),
+      bottom: Math.max(170, (rideBar ?? innerHeight - panel.height) - 16 - below),
     };
-  if (sideways())
+  if (isSideways()) {
+    const rideButton = state.view == 'trip' ? 42 : 0;
     return {
-      free: {
-        l: (b.width ? b.right : 0) + 16 + x * 0.6,
-        r: innerWidth - 16 - x * 0.6 - (x > 50 ? 10 : 0) - inset('r'),
-        t: 34 + top * 0.6,
-        b: (bar ?? innerHeight) - 14 - low * 0.6 - (st.v == 'trip' ? 42 : 0), // there lies the button Ride along
-      },
+      left: panelRight + 16 + margin,
+      right: innerWidth - 16 - margin - zoomButtons - safeInset('r'),
+      top: 34 + above * 0.6,
+      bottom: (rideBar ?? innerHeight) - 14 - below * 0.6 - rideButton,
     };
+  }
   const beside = {
-      l: (b.width ? b.right : 0) + 34 + x,
-      r: innerWidth - 92 - x,
-      t: 42 + top,
-      b: (bar ?? innerHeight) - 40 - low,
+      left: panelRight + 34 + sides,
+      right: innerWidth - 92 - sides,
+      top: 42 + above,
+      bottom: (rideBar ?? innerHeight) - 40 - below,
     },
-    under = { ...beside, l: 20 + x, t: b.bottom + 24 + top },
-    size = (q) => Math.min(q.r - q.l, q.b - q.t);
-  // on a tablet held upright there can be more room below the panel than beside it
-  return { free: b.width && innerHeight > innerWidth && size(under) > size(beside) ? under : beside };
+    under = { ...beside, left: 20 + sides, top: panel.bottom + 24 + above },
+    sizeOf = (room) => Math.min(room.right - room.left, room.bottom - room.top);
+  // a tablet held upright can have more room below the panel
+  const isUpright = panel.width && innerHeight > innerWidth;
+  return isUpright && sizeOf(under) > sizeOf(beside) ? under : beside;
 };
 
-/* ---------- signs ---------- */
-export const tagEx = (e, on, enter) => ({
-  x: e.x,
-  z: e.z,
-  y: on ? 9 : 6,
-  ex: e.k,
-  cls: on ? 'on' : 's',
-  max: on ? 1e9 : 2600, // the one to take is always there
-  html:
-    on && e.l
-      ? `${t(enter ? 'Entrance' : 'Exit')}<b>${esc(e.l)}</b>`
-      : on
-        ? t(enter ? 'Entrance' : 'Exit')
-        : `<b>${e.l ? esc(e.l) : IC.out}</b>`,
-});
-// One sign for each exit of a station. An exit that comes down on both sides of a road has its sign on the foot bridge between them
-export const exTags = (i, sel) =>
-  P.ways(i).map(({ ends }) => {
-    const on = ends.find((e) => e.k == sel),
-      far = ends.length > 1 && ends.find((e) => e.over?.far);
-    if (on || !far) return tagEx(on || ends[0], !!on);
-    let c = [0];
-    far.over.p.forEach((q, n, p) => {
-      const l = n ? Math.hypot(q[0] - p[n - 1][0], q[1] - p[n - 1][1]) : 0;
-      if (l > c[0]) c = [l, (q[0] + p[n - 1][0]) / 2, (q[1] + p[n - 1][1]) / 2];
-    });
-    return { ...tagEx(ends[0], 0), x: c[1], z: c[2], y: M.deck(i) + 4 };
+const exitSign = (exit, isChosen, isEntrance) => {
+  const word = t(isEntrance ? 'Entrance' : 'Exit'),
+    letter = exit.letter && esc(exit.letter);
+  return {
+    x: exit.x,
+    z: exit.z,
+    y: isChosen ? 9 : 6,
+    exitKey: exit.key,
+    className: isChosen ? 'on' : 's',
+    maxDistance: isChosen ? Infinity : 2600,
+    html: isChosen ? word + (letter ? `<b>${letter}</b>` : '') : `<b>${letter || icons.out}</b>`,
+  };
+};
+const middleOfLongestPart = (path) => {
+  let longest = 0,
+    middle = path[0];
+  for (let i = 1; i < path.length; i++) {
+    const [[x0, z0], [x1, z1]] = [path[i - 1], path[i]],
+      length = Math.hypot(x1 - x0, z1 - z0);
+    if (length <= longest) continue;
+    longest = length;
+    middle = [(x0 + x1) / 2, (z0 + z1) / 2];
+  }
+  return middle;
+};
+export const exitTags = (stationIndex, chosenKey) =>
+  planner.exitGroups(stationIndex).map(({ ends }) => {
+    const chosen = ends.find((exit) => exit.key == chosenKey),
+      across = ends.length > 1 && ends.find((exit) => exit.bridge?.across);
+    if (chosen || !across) return exitSign(chosen || ends[0], Boolean(chosen));
+    // stairs on both sides of a road: one sign, on the foot bridge
+    const [x, z] = middleOfLongestPart(across.bridge.path);
+    return { ...exitSign(ends[0], false), x, z, y: scene.bridgeHeight(stationIndex) + 4 };
   });
-const pinOf = (o, below) => {
-  const n = nameOf(o);
-  return { x: o.x, z: o.z, y: 0, cls: 'pin', below, html: IC.pin + esc(n.length > 30 ? n.slice(0, 28) + '…' : n) };
+const placePin = ({ x, z }, name, below) => {
+  const text = name.length > 30 ? name.slice(0, 28) + '…' : name;
+  return { x, z, y: 0, className: 'pin', below, html: icons.pin + esc(text) };
 };
-// one end of the trip as lines on the map, in the order you travel, and the signs at its bus stops
-const linesOf = (end) => {
-  const q = ends()[end],
-    l = P.trace(q, end ? st.to : st.from, q.s ? M.deck(q.s.i) + 3.4 : 0); // on the roof of the foot bridge, where it can be seen
-  return end ? l : l.map((s) => ({ ...s, p: [...s.p].reverse() })).reverse();
-};
-const stopTags = (end, low) => {
-  const q = ends()[end],
-    o = end ? st.to : st.from;
-  if (q.mode != 'bus') return [];
-  const a = P.stopAt(q.bus),
-    z = P.awayAt(q.bus),
-    [on, off] = end ? [a, z] : [z, a],
-    m = Math.hypot(z.x - o.x, z.z - o.z),
-    at = (p) => (p == z ? { below: !low, max: Math.max(700, Math.min(12000, m * 14)) } : { below: p == on, max: 12000 }); // the stop near your place keeps clear of the name of the place
+const busStopSigns = (which, nameBelow) => {
+  const { connection, place } = tripSide(which);
+  if (connection.mode != 'bus') return [];
+  const atStation = planner.stationStop(connection.bus),
+    atPlace = planner.placeStop(connection.bus),
+    [boarding, alighting] = which == 'egress' ? [atStation, atPlace] : [atPlace, atStation],
+    metres = Math.hypot(atPlace.x - place.x, atPlace.z - place.z);
+  const position = (stop) =>
+    stop == atPlace // keeps clear of the name of the place
+      ? { x: stop.x, z: stop.z, below: !nameBelow, maxDistance: Math.max(700, Math.min(12000, metres * 14)) }
+      : { x: stop.x, z: stop.z, below: stop == boarding, maxDistance: 12000 };
   return [
-    { x: on.x, z: on.z, cls: 'on', ...at(on), html: `${t('Bus')}<b>${esc(q.bus.nums[0])}</b>` },
-    { x: off.x, z: off.z, cls: 't', ...at(off), html: t('Get off') },
+    { ...position(boarding), className: 'on', html: `${t('Bus')}<b>${esc(connection.bus.numbers[0])}</b>` },
+    { ...position(alighting), className: 't', html: t('Get off') },
   ];
 };
-const drawEnds = (near) => {
-  const e = ends(),
-    l = [];
-  M.setWalks([...linesOf(0), ...linesOf(1)]);
-  [st.from, st.to].forEach((o, i) => {
-    const low = near ? o == near : e[i].s.z < o.z;
-    if (o.place) l.push(pinOf(o, low), ...stopTags(i, low));
+
+const tripSide = (which) => {
+  const [access, egress] = tripEnds();
+  return which == 'egress' ? { connection: egress, place: state.to } : { connection: access, place: state.from };
+};
+// the way between a station and the door, in the direction somebody walks
+const walkLines = (which) => {
+  const { connection, place } = tripSide(which),
+    roofOfBridge = scene.bridgeHeight(connection.station.i) + 3.4,
+    lines = planner.pathOf(connection, place, roofOfBridge);
+  if (which == 'egress') return lines;
+  return lines.map((line) => ({ ...line, points: [...line.points].reverse() })).reverse();
+};
+const pointsOf = (lines) => lines.flatMap((line) => line.points);
+
+// startBelow: the name of the start goes below its place and the other one above. Otherwise both stand away from their stations
+const drawTripEnds = (startBelow) => {
+  scene.setWalks([...walkLines('access'), ...walkLines('egress')]);
+  return ['access', 'egress'].flatMap((which) => {
+    const { connection, place } = tripSide(which);
+    if (!place.isPlace) return [];
+    const below = startBelow ? which == 'access' : connection.station.z < place.z;
+    return [placePin(place, endName(place), below), ...busStopSigns(which, below)];
   });
-  return l;
 };
-const calm = () => {
-  M.unfollow();
-  M.cut = 0;
-  M.exit(null);
-  M.open(null);
+const resetMap = () => {
+  scene.unfollow();
+  scene.cutaway = false;
+  scene.showExit(null);
+  scene.openRoof(null);
 };
-// the trains of the trip, so they stand out on the map
-export const markMine = () => M?.mine(st.res?.ways ? trip()?.legs.map((l) => l.trip) : null);
+export const markTripTrains = () => {
+  const legs = state.result?.ways && currentTrip()?.legs;
+  scene?.setTripRuns(legs ? legs.map((leg) => leg.run) : null);
+};
 
-/* ---------- a trip ---------- */
+const lookOnFoot = (ms) => {
+  const ends = [state.from, state.to].map((end) => ({
+    name: endName(end),
+    x: (end.station || end).x,
+    z: (end.station || end).z,
+  }));
+  scene.setRoute(null);
+  scene.setMarked([]);
+  scene.showOnly([]);
+  scene.setWalks(null);
+  scene.setTags(ends.map((end, i) => placePin(end, end.name, end.z > ends[1 - i].z)));
+  flyTo(
+    ends.map((end) => [end.x, end.z]),
+    { tilt: 0.8, min: 320, room: mapRoom(90, 50, 40) },
+    ms,
+  );
+};
 export const lookTrip = (ms) => {
-  if (!M) return;
-  const j = trip(),
-    f = st.foot;
-  calm();
-  markMine();
-  if (st.res && !j) {
-    M.setRoute(null);
-    M.mark([]);
-    return lookWalk(st.res.end, ms);
+  if (!scene) return;
+  const { result, direct } = state,
+    trip = currentTrip();
+  resetMap();
+  markTripTrains();
+  if (result?.alone) {
+    scene.setRoute(null);
+    scene.setMarked([]);
+    return lookWalk(result.isEgress ? 'egress' : 'access', ms);
   }
-  if (!st.res && !f) return;
-  M.setRoute(legsOf(j));
-  if (f) {
-    const l = [st.from, st.to].map((o) => o.s || o),
-      p = l.map((o) => [o.x, o.z]);
-    M.mark([]);
-    M.setOnly([]);
-    M.setWalks(null);
-    M.setTags(l.map((o, i) => ({ ...pinOf(o.lines ? { s: o, name: o.name, x: o.x, z: o.z } : o, o.z > l[1 - i].z) })));
-    return fly(M.frame(p, { p: 0.8, a: 0, min: 320, ...room(90, 50, 40) }), ms);
-  }
-  const main = [j.legs[0].from.i, ...j.legs.map((l) => l.to.i)];
-  M.mark(main);
-  M.setOnly([...new Set(j.legs.flatMap((l) => l.stops.map((s) => s.s.i)))]);
-  M.setTags(drawEnds());
-  fly(
-    M.frame(
-      [
-        ...j.legs.flatMap((l) => l.stops.map((s) => [s.s.x, s.s.z])),
-        ...linesOf(0).flatMap((l) => l.p),
-        ...linesOf(1).flatMap((l) => l.p),
-      ],
-      { p: 1.02, a: 0, min: 2600, ...room(70, 34, phone() ? 6 : 10) },
-    ),
+  if (direct) return lookOnFoot(ms);
+  if (!trip) return;
+  const stops = trip.legs.flatMap((leg) => leg.stops.map((stop) => stop.station)),
+    tags = drawTripEnds();
+  scene.setRoute(routeLegs(trip));
+  scene.setMarked([trip.legs[0].from.i, ...trip.legs.map((leg) => leg.to.i)]);
+  scene.showOnly(stops.map((station) => station.i));
+  scene.setTags(tags);
+  flyTo(
+    [...stops.map((station) => [station.x, station.z]), ...pointsOf(walkLines('access')), ...pointsOf(walkLines('egress'))],
+    { tilt: 1.02, min: 2600, room: mapRoom(70, 34, isPhone() ? 6 : 10) },
     ms,
   );
 };
-// close look at one end: the exit lit up, the way to the door running up the screen
-export const lookWalk = (end, ms) => {
-  if (!M || !st.res) return;
-  const c = ends()[end],
-    o = end ? st.to : st.from,
-    e = P.exit(c.ex) || (!o.place && P.exit(st.ex)),
-    p = linesOf(end).flatMap((l) => l.p);
-  calm();
-  M.setOnly([c.s.i]);
-  M.exit(e);
-  const l = drawEnds(end ? st.from : o);
-  if (o.place) {
-    if (e) l.push({ ...tagEx(e, 1, !end), below: end && p.length });
-  } else l.push(...exTags(c.s.i, st.ex));
-  M.setTags(l);
-  if (p.length) {
-    const [q0, q1] = [p[0], p.at(-1)],
-      L = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]);
-    fly(M.frame(p, { p: L > 500 ? 0.92 : 0.74, a: Math.atan2(q0[0] - q1[0], q0[1] - q1[1]), min: 260, ...room(90, 40, 40) }), ms);
-  } else if (e) lookExit(e, c.s, ms);
-  else allExits(c.s.i, ms);
+/** which: access or egress */
+export const lookWalk = (which, ms) => {
+  if (!scene || !state.result) return;
+  const { connection, place } = tripSide(which),
+    { station } = connection,
+    exit = planner.exit(connection.exit) || (!place.isPlace && planner.exit(state.exitKey)),
+    path = pointsOf(walkLines(which));
+  resetMap();
+  scene.showOnly([station.i]);
+  scene.showExit(exit);
+  const tags = drawTripEnds(true);
+  if (!place.isPlace) tags.push(...exitTags(station.i, state.exitKey));
+  else if (exit) tags.push({ ...exitSign(exit, true, which == 'access'), below: which == 'egress' && path.length > 0 });
+  scene.setTags(tags);
+  if (!path.length) return exit ? lookExit(exit, station, ms) : lookAllExits(station.i, ms);
+  const [first, last] = [path[0], path.at(-1)],
+    isLong = Math.hypot(last[0] - first[0], last[1] - first[1]) > 500,
+    direction = Math.atan2(first[0] - last[0], first[1] - last[1]);
+  flyTo(path, { tilt: isLong ? 0.92 : 0.74, direction, min: 260, room: mapRoom(90, 40, 40) }, ms);
 };
-const topOf = (i) => M.spot[i].reduce((a, b) => (a[1] > b[1] ? a : b));
-// a view with all exits of a station in it. A foot bridge is best seen along the road it goes over, from its end of the station
-const allExits = (i, ms) => {
-  const q = topOf(i),
-    low = q[1] < 0,
-    v = { x: q[0], z: q[2], y: low ? 0 : q[1] * 0.6, d: 300, p: low ? 0.6 : 0.36, a: bestAngle(q) },
-    signs = exTags(i).map((e) => [e.x, e.z]),
-    out = Math.max(0, ...signs.map((e) => Math.hypot(e[0] - v.x, e[1] - v.z))),
-    b = P.exits(i).find((e) => e.over?.long);
-  if (!b && out < (phone() || st.v == 'ride' ? 40 : 88)) return fly(v, ms);
-  fly(
-    M.frame([...signs, [v.x, v.z]], { p: b ? 0.6 : 0.5, a: b ? alongBridge(b, q, 0.4) : v.a, min: 300, ...room(60, 70, 30) }),
-    ms,
-  );
+const lookLeg = ({ from, to, stops }, ms) => {
+  resetMap();
+  scene.setWalks(null);
+  scene.setTags(null);
+  scene.showOnly(stops.map(({ station }) => station.i));
+  scene.setMarked([from.i, to.i]);
+  const points = stops.map(({ station }) => [station.x, station.z]);
+  flyTo(points, { tilt: 0.95, min: 1500, room: mapRoom(70, 34, 20) }, ms);
 };
-// looking from the end of the station where a foot bridge is, along the tracks. turn: a little to the side where the other exits are
-const alongBridge = (e, q, turn = 0) => {
-  const p = e.over.p,
-    x = p.reduce((s, a) => s + a[0], 0) / p.length - q[0],
-    z = p.reduce((s, a) => s + a[1], 0) / p.length - q[2],
-    on = Math.sign(x * q[3] + z * q[4]) || 1,
-    side = P.exits(e.s).reduce((s, o) => s + (o.over ? 0 : Math.sign((o.z - q[2]) * q[3] - (o.x - q[0]) * q[4])), 0) < 0 ? -1 : 1,
-    [c, s] = [Math.cos(turn) * on, Math.sin(turn) * side];
-  return Math.atan2(q[3] * c - q[4] * s, q[4] * c + q[3] * s);
-};
-export const lookExit = (e, s, ms) => {
-  if (e.over?.long) {
-    // the whole foot bridge, seen along the road it goes over
-    const p = P.exits(s.i).flatMap((q) => (q.over?.g == e.over.g ? q.over.p : []));
-    return fly(M.frame([...p, [s.x, s.z]], { p: 0.66, a: alongBridge(e, topOf(s.i)), min: 190, ...room(80, 60, 30) }), ms);
-  }
-  const dx = e.x - s.x,
-    dz = e.z - s.z,
-    l = Math.hypot(dx, dz);
-  fly(
-    { x: s.x + dx * 0.8, z: s.z + dz * 0.8, d: 210, p: 0.5, a: l > 4 ? Math.atan2(dx, dz) + 0.35 : bestAngle(M.spot[s.i][0]) },
-    ms,
-  );
-};
-// one train of the trip: where you get on, the stops, where you get off
-const lookLeg = (l, ms) => {
-  calm();
-  M.setWalks(null);
-  M.setTags(null);
-  M.setOnly(l.stops.map((s) => s.s.i));
-  M.mark([l.from.i, l.to.i]);
-  fly(
-    M.frame(
-      l.stops.map((s) => [s.s.x, s.s.z]),
-      { p: 0.95, a: 0, min: 1500, ...room(70, 34, 20) },
-    ),
-    ms,
-  );
-};
-// changing trains: the way from one platform to the other
-export const lookChange = (p, l, ms) => {
-  const c = M.crossing(p.to.i, [p.line, p.trip.p.dr, p.off], [l.line, l.trip.p.dr, l.pf], l.chg);
-  M.unfollow();
-  M.cabin = 0;
-  M.exit(null);
-  M.setOnly([]);
-  M.setWalks([{ mode: 'cross', p: c.path }]);
-  M.setTags([
-    { ...c.a, cls: 'on', html: `${t('Get off')}<b>${esc(p.off)}</b>` },
-    { ...c.b, cls: 'on', html: `${t('Board')}<b>${esc(l.pf)}</b>` },
+export const lookChange = (previous, next, ms) => {
+  const from = { line: previous.line, direction: previous.run.pattern.direction, platform: previous.exitPlatform },
+    to = { line: next.line, direction: next.run.pattern.direction, platform: next.platform },
+    crossing = scene.crossing(previous.to.i, from, to, next.change);
+  scene.unfollow();
+  scene.driverView = false;
+  scene.showExit(null);
+  scene.showOnly([]);
+  scene.setWalks([{ mode: 'cross', points: crossing.path }]);
+  scene.setTags([
+    { ...crossing.from, className: 'on', html: `${t('Get off')}<b>${esc(from.platform)}</b>` },
+    { ...crossing.to, className: 'on', html: `${t('Board')}<b>${esc(to.platform)}</b>` },
   ]);
-  M.open(c.open);
-  fly(c.view, ms);
-  M.cut = c.under;
+  scene.openRoof(crossing.roof);
+  fly(crossing.view, ms);
+  scene.cutaway = crossing.isUnderground;
 };
-// the step that was tapped in the list
-export const lookStep = (key) => {
-  if (!M || !key) return;
-  const j = trip(),
-    i = +key.slice(1);
-  if (key == 'a') lookWalk(0);
-  else if (key == 'b') lookWalk(1);
-  else if (key[0] == 'l') lookLeg(j.legs[i]);
-  else if (key[0] == 'c') lookChange(j.legs[i - 1], j.legs[i]);
+export const lookStep = (look) => {
+  if (!scene || !look) return;
+  const { walk, leg, change } = look,
+    legs = currentTrip()?.legs;
+  if (walk) lookWalk(walk);
+  else if (leg !== undefined) lookLeg(legs[leg]);
+  else lookChange(legs[change - 1], legs[change]);
 };
 
-/* ---------- the rest ---------- */
-export const whole = (ms) => {
-  if (M) fly(M.frame(M.area, { p: 1.16, a: 0, ...(phone() ? room(8, 14, 6) : room(40, 26)) }), ms);
+const topPlatform = (index) => scene.platformsOf(index).reduce((a, b) => (a.y > b.y ? a : b));
+// from the sunny side, along the track rather than square on
+const sunnyAngle = ({ dirX, dirZ }) => {
+  const track = Math.atan2(dirX, dirZ);
+  return [0.62, -0.62, Math.PI - 0.62, Math.PI + 0.62]
+    .map((turn) => track + turn)
+    .sort((a, b) => Math.cos(b - scene.sunDirection) - Math.cos(a - scene.sunDirection))[0];
 };
-// the same screen again, after the room for the map has changed
+// along the track towards a foot bridge, from the side where the other exits are not
+const bridgeAngle = (exit, platform, turn = 0) => {
+  const { x, z, dirX, dirZ } = platform,
+    { path } = exit.bridge,
+    [bridgeX, bridgeZ] = [0, 1].map((axis) => path.reduce((sum, point) => sum + point[axis], 0) / path.length),
+    along = Math.sign((bridgeX - x) * dirX + (bridgeZ - z) * dirZ) || 1,
+    others = planner.exitsOf(exit.station).filter((other) => !other.bridge),
+    balance = others.reduce((sum, other) => sum + Math.sign((other.z - z) * dirX - (other.x - x) * dirZ), 0),
+    side = balance < 0 ? -1 : 1,
+    cos = Math.cos(turn) * along,
+    sin = Math.sin(turn) * side;
+  return Math.atan2(dirX * cos - dirZ * sin, dirZ * cos + dirX * sin);
+};
+const lookAllExits = (index, ms) => {
+  const platform = topPlatform(index),
+    isUnderground = platform.y < 0,
+    view = {
+      x: platform.x,
+      z: platform.z,
+      y: isUnderground ? 0 : platform.y * 0.6,
+      d: 300,
+      p: isUnderground ? 0.6 : 0.36,
+      a: sunnyAngle(platform),
+    };
+  const signs = exitTags(index).map(({ x, z }) => [x, z]),
+    farthest = Math.max(0, ...signs.map(([x, z]) => Math.hypot(x - view.x, z - view.z))),
+    bridge = planner.exitsOf(index).find((exit) => exit.bridge?.long),
+    fits = farthest < (isPhone() || state.view == 'ride' ? 40 : 88);
+  if (!bridge && fits) return fly(view, ms);
+  const direction = bridge ? bridgeAngle(bridge, platform, 0.4) : view.a,
+    room = mapRoom(60, 70, 30);
+  flyTo([...signs, [view.x, view.z]], { tilt: bridge ? 0.6 : 0.5, direction, min: 300, room }, ms);
+};
+export const lookExit = (exit, station, ms) => {
+  if (exit.bridge?.long) {
+    const { group } = exit.bridge,
+      ends = planner.exitsOf(station.i).filter(({ bridge }) => bridge?.group == group),
+      points = [...ends.flatMap(({ bridge }) => bridge.path), [station.x, station.z]],
+      direction = bridgeAngle(exit, topPlatform(station.i));
+    return flyTo(points, { tilt: 0.66, direction, min: 190, room: mapRoom(80, 60, 30) }, ms);
+  }
+  const dx = exit.x - station.x,
+    dz = exit.z - station.z,
+    direction = Math.hypot(dx, dz) > 4 ? Math.atan2(dx, dz) + 0.35 : sunnyAngle(scene.platformsOf(station.i)[0]);
+  fly({ x: station.x + dx * 0.8, z: station.z + dz * 0.8, d: 210, p: 0.5, a: direction }, ms);
+};
+export const lookStation = (index, ms) => {
+  scene.unfollow();
+  const platform = topPlatform(index);
+  if (platform.y > 0) return lookAllExits(index, ms);
+  fly({ x: platform.x, z: platform.z, y: -8, d: 330, p: 0.55, a: sunnyAngle(platform) }, ms);
+};
+
+export const lookAtCity = (ms) => {
+  if (scene) flyTo(scene.district, { tilt: 1.16, room: isPhone() ? mapRoom(8, 14, 6) : mapRoom(40, 26) }, ms);
+};
+export const lookLine = (ms) => {
+  if (!scene) return;
+  const line = network.lines[state.lineId];
+  scene.unfollow();
+  if (!line) {
+    scene.setRoute(null);
+    scene.showOnly(null);
+    scene.setMarked([]);
+    return lookAtCity(ms);
+  }
+  const ends = [line.st[0], line.st.at(-1)];
+  scene.setRoute([[state.lineId, ...ends]]);
+  scene.showOnly(line.st);
+  scene.setMarked([...ends, ...line.st.filter((i) => stations[i].lines.length > 1)]);
+  const points = line.st.map((i) => [stations[i].x, stations[i].z]);
+  flyTo(points, { tilt: 1.05, min: 9000, room: mapRoom(50, 20) }, ms);
+};
+export const lookFutureLine = (index, ms) => {
+  if (!scene) return;
+  const { path } = network.fut[index],
+    points = Array.from({ length: path.length / 2 }, (_, i) => [path[i * 2], path[i * 2 + 1]]);
+  scene.unfollow();
+  flyTo(points, { tilt: 1.02, min: 6000, room: mapRoom(60, 20) }, ms);
+};
+
+/** The same view again for a screen of another shape */
 export const refit = (ms) => {
-  if (!M || st.act) return;
-  if (st.v == 'trip') st.open === null && lookTrip(ms);
-  else if (st.v == 'list') lineView(ms);
-  else if (st.v == 'future') whole(ms);
-  else if (st.v == 'line') futureView(st.fut, ms);
-  else if (st.v == 'stn') st.ex === null && stationView(st.stn, ms);
-  else if (st.v == 'home' && !M.following) whole(ms);
-};
-export const lineView = (ms) => {
-  if (!M) return;
-  const l = st.line && N.lines[st.line];
-  M.unfollow();
-  M.setRoute(l ? [[st.line, l.st[0], l.st.at(-1)]] : null);
-  M.setOnly(l ? l.st : null);
-  M.mark(l ? [l.st[0], l.st.at(-1), ...l.st.filter((i) => S[i].lines.length > 1)] : []);
-  if (l)
-    fly(
-      M.frame(
-        l.st.map((i) => [S[i].x, S[i].z]),
-        { p: 1.05, a: 0, min: 9000, ...room(50, 20) },
-      ),
-      ms,
-    );
-  else whole(ms);
-};
-export const futureView = (i, ms) => {
-  if (!M) return;
-  const f = N.fut[i],
-    p = [];
-  M.unfollow();
-  for (let k = 0; k < f.path.length; k += 2) p.push([f.path[k], f.path[k + 1]]);
-  fly(M.frame(p, { p: 1.02, a: 0, min: 6000, ...room(60, 20) }), ms);
-};
-// look at a station from the sunny side, along the track rather than square on
-export const bestAngle = (q) => {
-  const l = Math.atan2(q[3], q[4]),
-    sun = Math.atan2(M.U.uSun.value.x, M.U.uSun.value.z);
-  return [0.62, -0.62, Math.PI - 0.62, Math.PI + 0.62].map((a) => l + a).sort((a, b) => Math.cos(b - sun) - Math.cos(a - sun))[0];
-};
-export const stationView = (i, ms) => {
-  M.unfollow();
-  const q = topOf(i);
-  if (q[1] < 0) fly({ x: q[0], z: q[2], y: -8, d: 330, p: 0.55, a: bestAngle(q) }, ms);
-  else allExits(i, ms);
+  if (!scene || state.activeField) return;
+  const { view, openStep, exitKey } = state;
+  if (view == 'trip' && openStep === null) lookTrip(ms);
+  else if (view == 'stations') lookLine(ms);
+  else if (view == 'future') lookAtCity(ms);
+  else if (view == 'line') lookFutureLine(state.futureIndex, ms);
+  else if (view == 'station' && exitKey === null) lookStation(state.stationIndex, ms);
+  else if (view == 'home' && !scene.following) lookAtCity(ms);
 };

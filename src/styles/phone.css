@@ -227,7 +227,7 @@
   }
 
   /* inside a trip, a station, a train or a new line there is Back instead of the tabs */
-  #panel:is(.typing, [data-v='trip'], [data-v='stn'], [data-v='train'], [data-v='line']) #tabs {
+  #panel:is(.typing, [data-v='trip'], [data-v='station'], [data-v='train'], [data-v='line']) #tabs {
     display: none;
   }
 
@@ -427,7 +427,7 @@
   }
 
   /* stations, trains and new lines */
-  #panel:is([data-v='list'], [data-v='future']) #out > h2 {
+  #panel:is([data-v='stations'], [data-v='future']) #out > h2 {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -600,7 +600,7 @@
     inset: -1px 26% auto;
     border-radius: 0 0 3px 3px;
   }
-  #panel:is(.typing, [data-v='trip'], [data-v='stn'], [data-v='train'], [data-v='line']) {
+  #panel:is(.typing, [data-v='trip'], [data-v='station'], [data-v='train'], [data-v='line']) {
     padding-bottom: env(safe-area-inset-bottom); /* no tabs here that keep clear of the edge */
   }
   #body {
