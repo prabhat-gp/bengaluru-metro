@@ -43,7 +43,7 @@ export const rowsOf = (q) => {
     : `<p class="note">${t('No station called “{q}”.', { q: esc(k) })}</p>`;
 };
 export const listHtml = () =>
-  `<h2>${t('Stations')}</h2><div class="f" data-peek><label for="q">${t('Find')}</label><input id="q" autocomplete="off" spellcheck="false" placeholder="${t('Station name')}"></div><div id="sl">${rowsOf(st.q)}</div>`;
+  `<h2>${t('Stations')}</h2><div class="f" data-peek><label for="q">${t('Find')}</label><input id="q" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${t('Station name')}"></div><div id="sl">${rowsOf(st.q)}</div>`;
 
 /* ---------- the board of a station ---------- */
 // "now, 8, 11 min", or a clock time when the next one is more than an hour and a half away
@@ -81,10 +81,14 @@ export const boardHtml = () => {
               )
               .join('')}</div>`,
         )
-        .join('') ||
-      `<p class="note">${t('No more trains today. The first one tomorrow is at {time}.', { time: clk(Math.min(...P.board(s.i, n.day + 1, 0, 1).next.map((x) => x.dep))) })}</p>`
+        .join('') || noMore(s.i, n.day + 1)
     }</div><h3>${t('Exits')}</h3>${exList(s)}`
   );
+};
+
+const noMore = (i, day) => {
+  const [q] = P.board(i, day, 0, 1).next;
+  return q ? `<p class="note">${t('No more trains today. The first one tomorrow is at {time}.', { time: clk(q.dep) })}</p>` : '';
 };
 
 /* ---------- one train ---------- */

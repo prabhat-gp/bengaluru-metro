@@ -13,15 +13,12 @@ export async function loadFirst() {
 }
 
 export async function loadScene() {
-  const [base, map, roads, far, names] = await Promise.all([
-    get('base.json', 'json'),
-    get('map.bin'),
-    get('roads.bin'),
-    get('far.bin'),
-    get('names.json', 'json'),
-  ]);
-  return { base, map, roads, far, names, landUrl: file('land.webp') };
+  const [base, map, roads, far] = await Promise.all([get('base.json', 'json'), get('map.bin'), get('roads.bin'), get('far.bin')]);
+  return { base, map, roads, far, landUrl: file('land.webp') };
 }
+
+// areas, lakes and parks with their names in Kannada and Hindi: for the lists and for the map
+export const loadNames = () => get('names.json', 'json');
 
 // later: the object the planner looks into for the shapes of walks and bus rides
 export async function loadLater(later) {

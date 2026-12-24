@@ -5,7 +5,7 @@ import { $, esc, phone } from './base.js';
 import { IC } from './icons.js';
 import { badges, far } from './format.js';
 import { ofStation, ofPlace, nameOf, find } from './trip.js';
-import { show, say } from '../app.js';
+import { show, say, toast } from '../app.js';
 import { canLocate, locate } from './locate.js';
 
 const POP = ['KGWA', 'MAGR', 'WHTM', 'ETCT', 'IDN', 'BSNK'];
@@ -54,7 +54,7 @@ const rowOf = (e, i) => {
 };
 export function suggest() {
   const f = $(st.act),
-    q = f.value.trim(),
+    q = st.wait == st.act ? '' : f.value.trim(),
     o = st[st.act == 'from' ? 'to' : 'from'],
     fresh = st[st.act] && q == nameOf(st[st.act]);
   st.sug =
@@ -78,15 +78,32 @@ export const choose = (which, e) => {
   if (!e.me) return set(which, e.kind == 'station' ? ofStation(e.s) : ofPlace(e));
   fromHere(which);
 };
-// starts the trip where the person is
-export const fromHere = async (which = 'from') => {
-  $(which).value = t('Finding you…');
+const otherOf = (k) => (k == 'from' ? 'to' : 'from');
+/* starts the trip where the person is. That can take some seconds. Typing or choosing something else in this field ends the waiting
+   (st.wait), touching the map does not */
+let asked = 0;
+export const fromHere = async (which) => {
+  const id = ++asked,
+    f = $(which);
+  st.wait = which;
+  f.value = t('Finding you…');
+  if (document.activeElement == f) f.select();
   const p = await locate();
-  $(which).value = st[which] ? nameOf(st[which]) : '';
-  if (p.x === undefined) return say(p.why);
-  set(which, { name: 'My location', me: 1, place: 1, x: p.x, z: p.z, type: 'You' });
+  if (id != asked || st.wait != which) return;
+  st.wait = null;
+  f.value = st[which] ? nameOf(st[which]) : '';
+  if (st.v != 'home' && st.v != 'trip') return; // on another screen by now
+  const typing = st.act == otherOf(which);
+  if (p.x === undefined) return typing ? toast(p.why) : say(p.why);
+  const o = { name: 'My location', me: 1, place: 1, x: p.x, z: p.z, type: 'You' };
+  if (st.act == which || st[otherOf(which)]) return set(which, o);
+  st[which] = o; // the other end is still open: somebody chooses it right now, or looks around on the map
+  f.value = nameOf(o);
+  show(st.v);
 };
 export const set = (which, o) => {
+  const other = otherOf(which);
+  if (st.wait == which) st.wait = null;
   st[which] = o;
   $(which).value = o ? nameOf(o) : '';
   st.hi = -1;
@@ -95,8 +112,12 @@ export const set = (which, o) => {
     document.activeElement?.blur?.();
     return find();
   }
+  if (st.wait == other) {
+    st.act = null; // that one is on its way
+    document.activeElement?.blur?.();
+  }
   show('home');
-  if (o) $(which == 'from' ? 'to' : 'from').focus();
+  if (o && st.wait != other) $(other).focus();
 };
 
 /* ---------- typing ---------- */
@@ -116,12 +137,16 @@ export function makeSearch() {
       fresh = 0;
     });
     f.addEventListener('input', () => {
+      fresh = 0;
+      if (st.wait == k) st.wait = null;
       st.hi = f.value.trim() ? 0 : -1;
       if (!f.value) {
         st[k] = null;
         st.res = null;
       }
-      suggest();
+      if (st.act == k) return suggest();
+      st.act = k; // a message had closed the list, but the field was not left
+      show(st.v);
     });
     f.addEventListener('keydown', (e) => {
       const n = st.sug.length;
@@ -130,21 +155,20 @@ export function makeSearch() {
         st.hi = n ? (st.hi + (e.key == 'ArrowDown' ? 1 : n + (st.hi < 0 ? 0 : -1))) % n : -1;
         suggest();
         $('o' + st.hi)?.scrollIntoView({ block: 'nearest' });
-      } else if (e.key == 'Enter') {
-        const s = st.sug[Math.max(0, st.hi)];
-        if (s && f.value.trim()) {
-          e.preventDefault();
-          choose(k, s);
-        }
+      } else if (e.key == 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        if (st.sug[st.hi]) choose(k, st.sug[st.hi]);
+        else if (st[k] && f.value.trim() == nameOf(st[k])) set(k, st[k]); // nothing was typed: the choice stays
       } else if (e.key == 'Escape') {
         e.stopPropagation();
-        st.act = null;
+        st.act = st.wait = null;
         f.blur();
         show(st.res ? 'trip' : 'home');
       }
     });
     $('x' + k).onclick = () => {
       st[k] = st.res = null;
+      if (st.wait == k) st.wait = null;
       f.value = '';
       show('home');
       f.focus();
@@ -152,7 +176,7 @@ export function makeSearch() {
   }
   $('swap').onclick = () => {
     [st.from, st.to] = [st.to, st.from];
-    st.act = null;
+    st.act = st.wait = null;
     if (st.from && st.to) find();
     else show('home');
   };

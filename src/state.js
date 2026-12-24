@@ -20,6 +20,7 @@ export const st = {
   from: null,
   to: null,
   act: null, // the field being typed in
+  wait: null, // the field that waits for the position of the device
   sug: [],
   hi: -1,
   when: null, // null: now. Otherwise {day, t, set, by}: leave at, or arrive by, that time

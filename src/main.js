@@ -3,14 +3,14 @@ import '@fontsource-variable/anek-latin';
 import '@fontsource-variable/anek-kannada';
 import '@fontsource-variable/anek-devanagari';
 import './styles/rupee.css';
-import { loadFirst, loadScene, loadLater, file } from './core/data.js';
+import { loadFirst, loadNames, loadScene, loadLater, file } from './core/data.js';
 import { makePlanner } from './core/planner.js';
 import { P, M, st, setData, setScene } from './state.js';
-import { t, setLang, addNames, addStations } from './i18n/index.js';
+import { t, lang, LANGS, setLang, addNames, addStations } from './i18n/index.js';
 import { $, phone, still, keep } from './ui/base.js';
-import { start, show, openStation, openTrain, openFut, arrive, words, nameMap, tick } from './app.js';
+import { start, show, toast, openStation, openTrain, openFut, arrive, words, nameMap, tick } from './app.js';
 import * as app from './app.js';
-import { layout, covered, panelBox } from './ui/sheet.js';
+import { layout, raise, covered, panelBox } from './ui/sheet.js';
 import { pop, syncClock } from './ui/when.js';
 import { showMe } from './ui/locate.js';
 import { find } from './ui/trip.js';
@@ -19,12 +19,51 @@ import { flat, drawFlat, flatRoute } from './flat/map.js';
 
 const later = {}; // the shapes of walks and bus rides, filled in once they have loaded
 
-const first = await loadFirst();
+// the language: the one in the address, the one chosen before, or the first of the browser's that the app speaks
+const speaks = [new URLSearchParams(location.search).get('lang'), keep('lang'), ...(navigator.languages || [])]
+  .map((l) => (l || '').slice(0, 2).toLowerCase())
+  .find((l) => LANGS.some(([k]) => k == l));
+const talk = setLang(speaks).catch(() => {}); // didn't load: English
+
+// without the timetable nothing works: say so, and try again when somebody asks for it or the network is back
+const askAgain = () =>
+  new Promise((ok) => {
+    const off = (v) => ($('tabs').hidden = $('plan').hidden = $('load').hidden = v),
+      go = () => {
+        window.removeEventListener('online', go);
+        off(false);
+        $('out').innerHTML = '';
+        ok();
+      };
+    off(true);
+    $('out').innerHTML =
+      `<p class="note" role="alert">${t('The timetable didn’t load. Check your connection.')}</p><div class="bs"><button class="btn">${t('Try again')}</button></div>`;
+    $('out').querySelector('button').onclick = go;
+    addEventListener('online', go);
+    raise('mid');
+  });
+let first = null;
+while (!first)
+  try {
+    first = await loadFirst();
+  } catch (e) {
+    console.warn('Not loaded:', e.message);
+    await talk;
+    await askAgain();
+  }
 setData(first.net, makePlanner(first.net, first.buses, later));
 addStations(P.S);
-await setLang(new URLSearchParams(location.search).get('lang') || keep('lang') || (navigator.language || 'en').slice(0, 2));
+await talk;
 words();
 start();
+
+const names = loadNames().then((l) => {
+  addNames(l);
+  P.addNames(l);
+  if (lang != 'en' && st.v == 'trip' && !st.act) show('trip');
+  return l;
+});
+names.catch(() => {}); // they stay English
 
 // walks along the streets: draw the trip on the screen again with them
 loadLater(later).then(
@@ -38,20 +77,15 @@ async function city() {
   const g = document.createElement('canvas').getContext('webgl2');
   if (!g) throw new Error('no WebGL 2');
   g.getExtension('WEBGL_lose_context')?.loseContext();
-  const [{ makeScene }, data] = await Promise.all([import('./scene/index.js'), loadScene()]);
-  addNames(data.names);
-  P.addNames(data.names);
-  if (document.fonts)
-    await Promise.race([
-      Promise.all(
-        [
-          ['Latin', 'A'],
-          ['Kannada', 'ಕ'],
-        ].map(([f, letter]) => document.fonts.load(`600 20px "Anek ${f} Variable"`, letter)),
-      ),
-      new Promise((r) => setTimeout(r, 1500)),
-    ]).catch(() => {});
-  const m = makeScene($('view'), $('labels'), { ...first, ...data }, P, { file });
+  const [{ makeScene }, data, list] = await Promise.all([import('./scene/index.js'), loadScene(), names.catch(() => [])]);
+  const fonts = Promise.all(
+    [
+      ['Latin', 'A'],
+      ['Kannada', 'ಕ'],
+    ].map(([f, letter]) => document.fonts?.load(`600 20px "Anek ${f} Variable"`, letter)),
+  ).catch(() => {});
+  await Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))]);
+  const m = makeScene($('view'), $('labels'), { ...first, ...data, names: list }, P, { file });
   await new Promise((ok) => {
     m.on.land = ok; // the ground has arrived
     setTimeout(ok, 6000);
@@ -83,6 +117,7 @@ async function city() {
   m.snapLight();
   m.aside(shift, shiftY, true);
   await nameMap();
+  fonts.then(() => m.reword()); // when they came late: the names have another width with them
   await m.ready();
   m.start();
   document.body.classList.add('city');
@@ -125,8 +160,8 @@ setTimeout(async () => {
     setScene(null);
     drawFlat(1);
     flatRoute();
-    $('load').textContent = t('Showing the flat map: 3D isn’t available here');
-    setTimeout(() => $('load').classList.add('x'), 6000);
+    $('load').classList.add('x');
+    toast(t('Showing the flat map: 3D isn’t available here'));
   }
 }, 30);
 

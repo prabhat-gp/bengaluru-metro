@@ -115,7 +115,8 @@ export function makeSheet() {
     drag = { y: e.clientY, h: p.offsetHeight, t: performance.now(), last: e.clientY, v: 0, moved: 0, id: e.pointerId, pull };
   });
   p.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+    if (!drag || e.pointerId != drag.id) return;
+    if (!e.buttons) return end(e); // lifted somewhere nobody told us
     const dy = drag.y - e.clientY,
       now = performance.now();
     drag.moved = Math.max(drag.moved, Math.abs(dy));
@@ -143,8 +144,8 @@ export function makeSheet() {
     },
     { passive: false },
   );
-  const end = () => {
-    if (!drag) return;
+  const end = (e) => {
+    if (!drag || e.pointerId != drag.id) return;
     const d = drag;
     drag = null;
     p.classList.remove('drag');
@@ -155,8 +156,8 @@ export function makeSheet() {
     level = Object.keys(q).reduce((a, k) => (Math.abs(q[k] - want) < Math.abs(q[a] - want) ? k : a), 'low');
     settle();
   };
-  p.addEventListener('pointerup', end);
-  p.addEventListener('pointercancel', end);
+  document.addEventListener('pointerup', end, true);
+  document.addEventListener('pointercancel', end, true);
   p.addEventListener(
     'click',
     (e) => {

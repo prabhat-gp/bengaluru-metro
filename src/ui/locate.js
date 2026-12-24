@@ -50,12 +50,14 @@ export const locate = () =>
   });
 // the button on the map: go and look where I am
 export const whereAmI = async (say) => {
-  M?.poke();
+  if (!M) return;
+  M.poke();
+  const at = [st.v, M.touched];
   $('loc').classList.add('wait');
   const p = await locate();
   $('loc').classList.remove('wait');
   if (p.x === undefined) return say(p.why);
-  if (!M) return;
+  if (st.v != at[0] || M.touched != at[1]) return; // looking at something else by now: the dot is enough
   M.unfollow();
   M.poke();
   M.cut = 0;

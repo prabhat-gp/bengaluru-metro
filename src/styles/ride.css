@@ -71,8 +71,10 @@
   font-weight: 600;
   text-align: center;
 }
-.rb:hover {
-  background: var(--line);
+@media (hover: hover) {
+  .rb:hover {
+    background: var(--line);
+  }
 }
 .rb:first-child {
   background: var(--btn);
@@ -81,8 +83,10 @@
 .rb:last-child {
   background: none;
 }
-.rb:last-child:hover {
-  background: var(--soft);
+@media (hover: hover) {
+  .rb:last-child:hover {
+    background: var(--soft);
+  }
 }
 .rp {
   display: flex;
@@ -178,8 +182,10 @@
 .dt.big.ok::before {
   background: var(--bg);
 }
-.dt:hover::before {
-  scale: 1.25;
+@media (hover: hover) {
+  .dt:hover::before {
+    scale: 1.25;
+  }
 }
 .nm {
   position: absolute;

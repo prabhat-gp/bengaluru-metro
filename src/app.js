@@ -9,7 +9,7 @@ import { ofStation, ofPlace, nameOf, trip, ends, find, pickWay, legsOf, steps, t
 import { whenHtml, whenText, pickMode, readWhen, setWhen, cityTime, syncClock, pop, setLight, lightTick } from './ui/when.js';
 import { listHtml, rowsOf, boardHtml, trainHtml } from './ui/stations.js';
 import { futureHtml, lineHtml } from './ui/future.js';
-import { ride, getIn, drawRide, rideTick, rideGo, skip, pause, speed, setCab, endRide } from './ui/ride.js';
+import { ride, getIn, drawRide, rideTick, rideView, rideGo, skip, pause, speed, setCab, endRide } from './ui/ride.js';
 import {
   lookTrip,
   lookWalk,
@@ -46,18 +46,32 @@ const noteHtml = () => {
 const quick = () =>
   ['KGWA', 'WHTM', 'ETCT'].map((k) => `<button class="chip" data-to="${k}">${esc(stn(P.byId[k]))}</button>`).join('');
 // a phone starts with one field and a row of quick choices. The map has the rest of the screen
-const asking = () => st.v == 'home' && small() && !st.act && !st.from && !st.to && !st.whenOpen;
+const asking = () => st.v == 'home' && small() && !st.act && !st.wait && !st.from && !st.to && !st.whenOpen;
 const askHtml = () =>
   `<div class="aq"><button data-a="ask">${IC.find}<span>${t('Where to?')}</span></button><button data-a="askwhen" aria-label="${whenText()}">${IC.time}<span>${whenText(1)}</span></button></div>${noteHtml()}<div class="qk"><button class="chip" data-a="sample">${IC.play}${t('See a sample trip')}</button>${quiet() ? '' : quick()}</div>`;
 const homeHtml = () => {
   if (asking()) return links();
   return `${noteHtml()}${quiet() ? '' : `<div class="chips">${quick()}</div>`}<button class="ex" data-a="sample"><span class="eb">${IC.play}</span><span><b>${t('See a sample trip')}</b><small>${t('ISKCON Temple to Church Street, door to door')}</small></span>${IC.chev}</button>${links()}`;
 };
-// a short message instead of an answer
+/* a short message. On the first screen it stands above the choices. Anywhere else it comes up over the map for a moment, and what is on the screen stays */
 export const say = (text) => {
+  const open = st.act;
   st.act = null;
-  st.said = text;
-  show('home', true);
+  document.activeElement?.blur?.();
+  if (st.v == 'home') {
+    st.said = text;
+    return show('home', true);
+  }
+  if (open) show(st.v);
+  toast(text);
+};
+let toastT = 0;
+export const toast = (text) => {
+  const e = $('say');
+  e.textContent = text;
+  e.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => e.classList.remove('on'), 6500);
 };
 
 /* ---------- screens ---------- */
@@ -108,7 +122,7 @@ export function show(v, fresh) {
     if (!st.act)
       for (const k of ['from', 'to']) {
         $(k).setAttribute('aria-expanded', false);
-        $(k).value = st[k] ? nameOf(st[k]) : '';
+        $(k).value = st.wait == k ? t('Finding you…') : st[k] ? nameOf(st[k]) : '';
       }
   }
   for (const k of ['from', 'to']) $('x' + k).hidden = !st[k];
@@ -163,7 +177,7 @@ function scene(v, fresh) {
 
 /* ---------- going from one to the other ---------- */
 const goHome = () => {
-  st.from = st.to = st.res = st.foot = st.stn = st.train = st.act = null;
+  st.from = st.to = st.res = st.foot = st.stn = st.train = st.act = st.wait = null;
   try {
     history.replaceState(null, '', location.pathname + location.search);
   } catch {}
@@ -289,6 +303,7 @@ export const sample = () => {
   if (quiet()) setWhen('at', P.now().day, 17.5 * 3600);
   st.from = g('ISKCON Temple');
   st.to = g('Church Street');
+  st.wait = null;
   find();
 };
 
@@ -315,8 +330,13 @@ export const tick = () => {
       document.querySelector('meta[name=theme-color]').content = dark ? '#12161d' : '#dfe6e4'; // the bars of a phone's browser
     }
     if (st.v == 'train') {
+      const on = M.following?.tr == st.train.tr;
+      if (on) st.train.off = M.following.off; // it goes on after midnight
       const i = M.trainInfo(st.train);
-      if (i.ended && i.then) M.follow((st.train = i.then), 2); // it turns around and comes back
+      if (i.ended && i.then) {
+        st.train = i.then; // it turns around and comes back
+        if (on) M.follow(i.then, 2);
+      }
       if (i.ended && !i.then) back();
       else show('train');
     }
@@ -371,7 +391,7 @@ export const arrive = (again) => {
 /* ---------- links: #from=ETCT&to=p:Church Street, #stations, #future ---------- */
 const ofLink = (v) => {
   if (!v) return null;
-  if (P.byId[v]) return ofStation(P.byId[v]);
+  if (Object.hasOwn(P.byId, v)) return ofStation(P.byId[v]);
   const n = v.slice(2),
     l = v.startsWith('p:') ? P.search(n, 12) : [],
     r = l.find((e) => e.kind == 'place' && e.name == n) || l[0];
@@ -382,7 +402,7 @@ const openLink = () => {
     a = ofLink(q.get('from')),
     b = ofLink(q.get('to'));
   if (a || b) {
-    Object.assign(st, { from: a, to: b, res: null });
+    Object.assign(st, { from: a, to: b, res: null, wait: null });
     if (a && b) find();
     else show('home', true);
   } else if (location.hash == '#stations') show('list', true);
@@ -404,9 +424,23 @@ export const words = () => {
   document.title = t('Bengaluru metro in 3D');
   P.setWords(lang == 'en' ? null : { station: stn, place });
 };
+const langs = (on) => {
+  $('langs').hidden = !on;
+  $('lang').setAttribute('aria-expanded', on);
+  if (on) $('langs').innerHTML = langHtml();
+};
 export const speak = async (l) => {
-  await setLang(l);
-  keep('lang', l);
+  try {
+    if (!(await setLang(l))) return; // another one was chosen meanwhile
+  } catch {
+    return say(t('This language didn’t load. Check your connection.'));
+  }
+  keep('lang', lang);
+  const u = new URL(location);
+  if (u.searchParams.has('lang')) {
+    u.searchParams.delete('lang'); // from now on the choice counts, not the link
+    history.replaceState(null, '', u);
+  }
   words();
   nameMap();
   if (!M) {
@@ -420,11 +454,14 @@ export const speak = async (l) => {
 // station and area names on the map, in the language of the app
 export const nameMap = async () => {
   if (!M) return;
-  if (document.fonts && lang != 'en')
-    await document.fonts
+  if (document.fonts && lang != 'en') {
+    const font = document.fonts
       .load(`600 13px "Anek ${lang == 'kn' ? 'Kannada' : 'Devanagari'} Variable"`, lang == 'kn' ? 'ಕ' : 'अ')
       .catch(() => {});
-  M.reword({
+    await Promise.race([font, new Promise((ok) => setTimeout(ok, 1500))]);
+    font.then(() => M?.reword()); // when it came late: the names have another width with it
+  }
+  M?.reword({
     station: stn,
     place: (n) => (n.length > 3 ? place(n[0]) : futStn(n[0])),
     side: (n) => t(n),
@@ -452,7 +489,7 @@ const ACT = {
     show('home', true);
   },
   cancel: () => {
-    st.act = null;
+    st.act = st.wait = null;
     st.whenOpen = st.edit = false;
     document.activeElement?.blur?.();
     if (st.res) show('trip', true);
@@ -522,7 +559,7 @@ function onClick(e) {
     x = e.target.closest('[data-ex]'),
     s = e.target.closest('#flat [data-stn]');
   if (!e.target.closest('#pop,#time')) pop(0);
-  if (!e.target.closest('#langs,#lang')) $('langs').hidden = true;
+  if (!e.target.closest('#langs,#lang')) langs(false);
   if (s) return openStation(+s.dataset.stn);
   if (x) return pickExit(+x.dataset.ex);
   if (!b) return phone() && getLevel() == 'low' && e.target.closest('#sum') ? raise('full') : undefined;
@@ -536,7 +573,7 @@ function onClick(e) {
   if (d.step) return openStep(+d.step);
   if (d.when) return pickMode(d.when);
   if (d.lang) {
-    $('langs').hidden = true;
+    langs(false);
     return speak(d.lang);
   }
   if (d.dep) {
@@ -600,18 +637,18 @@ export function start() {
   $('when').addEventListener('change', (e) => {
     if (e.target.id == 'wd' || e.target.id == 'wt') readWhen();
   });
+  $('when').addEventListener('focusout', (e) => {
+    if (e.target.id == 'wt' && !e.target.value) setTimeout(() => show(st.v)); // left empty: the time it had comes back
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key != 'Escape' || $('about').open) return;
     if (!$('pop').hidden) pop(0);
-    else if (!$('langs').hidden) $('langs').hidden = true;
+    else if (!$('langs').hidden) langs(false);
     else if (st.v != 'home') back();
   });
   $('time').onclick = () => pop($('pop').hidden);
   $('now').onclick = ACT.live;
-  $('lang').onclick = () => {
-    $('langs').innerHTML = langHtml();
-    $('langs').hidden = !$('langs').hidden;
-  };
+  $('lang').onclick = () => langs($('langs').hidden);
   $('pop').addEventListener('input', (e) => {
     if (e.target.id != 'pr') return;
     const m = +e.target.value;
@@ -636,7 +673,7 @@ export function start() {
     else if (st.v == 'train') back();
     else if (st.v == 'list') lineView(1200);
     else if (st.v == 'line') futureView(st.fut, 900);
-    else if (st.v == 'ride') M.goTo({ d: phone() ? 120 : 92, p: 0.25, a: 0.5 }, 900);
+    else if (st.v == 'ride') rideView(900);
     else {
       M.unfollow();
       M.poke();

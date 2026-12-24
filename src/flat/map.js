@@ -105,7 +105,7 @@ export function flatRoute() {
           )
           .join('');
   for (const e of $('flat').querySelectorAll('.fl')) e.setAttribute('opacity', j ? 0.25 : 1);
-  const marks = st.v == 'trip' && st.res ? [st.from, st.to].filter((o) => o.place) : [];
+  const marks = st.v == 'trip' && (st.res || st.foot) ? [st.from, st.to].filter((o) => o.place) : [];
   const future = st.v == 'line' ? [N.fut[st.fut]] : st.v == 'future' ? N.fut.filter((f) => f.year <= st.year) : [];
   const at = st.v == 'stn' && S[st.stn];
   // the two places, over everything else. The lower one has its name below

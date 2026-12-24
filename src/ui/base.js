@@ -31,6 +31,8 @@ export function morph(to, html) {
       for (const { name, value } of [...n.attributes]) if (o.getAttribute(name) != value) o.setAttribute(name, value);
       for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
       sync(o, n);
+      // a field that was changed by hand no longer follows its attribute. The one somebody is in stays as it is
+      if (/^(INPUT|SELECT)$/.test(o.nodeName) && o != document.activeElement && o.value != n.value) o.value = n.value;
     });
     for (const o of A.slice(B.length)) o.remove();
   };

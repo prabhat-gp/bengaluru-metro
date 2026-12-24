@@ -28,7 +28,7 @@
 
     <main id="panel" class="card" data-v="home">
       <button id="grip" aria-label="Show more" aria-expanded="false"></button>
-      <nav id="tabs" aria-label="Sections">
+      <nav id="tabs" data-l="Sections" aria-label="Sections">
         <button data-tab="trip" aria-current="page"><span data-t="Plan a trip">Plan a trip</span></button>
         <button data-tab="stations"><span data-t="Stations">Stations</span></button>
         <button data-tab="future"><span data-t="Future lines">Future lines</span></button>
@@ -47,6 +47,8 @@
               aria-expanded="false"
               aria-autocomplete="list"
               autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
               spellcheck="false"
               data-p="Station or place"
             />
@@ -61,6 +63,8 @@
               aria-expanded="false"
               aria-autocomplete="list"
               autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
               spellcheck="false"
               data-p="Station or place"
             />
@@ -76,14 +80,14 @@
       <div id="body"><section id="out"></section></div>
     </main>
 
-    <section id="ride" class="card" aria-label="Ride" hidden></section>
+    <section id="ride" class="card" data-l="Ride along" aria-label="Ride along" hidden></section>
 
     <div id="top">
       <button id="now" class="card pill" data-l="Back to now" hidden><span data-t="Now">Now</span></button>
       <button id="time" class="card pill" aria-expanded="false" aria-controls="pop" data-h="Time and light in the city">
         <span id="clock"></span>
       </button>
-      <button id="lang" class="card pill" aria-controls="langs" data-l="Language"><b>A</b></button>
+      <button id="lang" class="card pill" aria-expanded="false" aria-controls="langs" data-l="Language"><b>A</b></button>
     </div>
     <div id="pop" class="card" hidden></div>
     <div id="langs" class="card" hidden></div>
@@ -102,11 +106,12 @@
       </svg>
     </button>
     <div id="load" class="card" role="status"><span data-t="Loading the 3D city…">Loading the 3D city…</span></div>
+    <div id="say" class="card" role="status"></div>
     <div id="src">
       <span>© OpenStreetMap contributors, Overture Maps, EOX. <button data-a="sources" data-t="Sources">Sources</button></span>
       <button id="inf" data-a="sources" data-l="Sources">i</button>
     </div>
-    <dialog id="about" aria-label="About"><div class="in"></div></dialog>
+    <dialog id="about" data-l="About this app" aria-label="About this app"><div class="in"></div></dialog>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

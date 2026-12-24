@@ -182,16 +182,20 @@ svg.i {
   flex: 1;
   text-align: center;
 }
-.btn:hover {
-  opacity: 0.9;
+@media (hover: hover) {
+  .btn:hover {
+    opacity: 0.9;
+  }
 }
 .btn.o {
   background: var(--soft);
   color: var(--ink);
 }
-.btn.o:hover {
-  background: var(--line);
-  opacity: 1;
+@media (hover: hover) {
+  .btn.o:hover {
+    background: var(--line);
+    opacity: 1;
+  }
 }
 .bs {
   display: flex;
@@ -207,8 +211,10 @@ svg.i {
   font-weight: 500;
   line-height: 1.3;
 }
-.chip:hover {
-  background: var(--line);
+@media (hover: hover) {
+  .chip:hover {
+    background: var(--line);
+  }
 }
 .chip svg.i {
   width: 17px;
@@ -256,8 +262,10 @@ svg.i {
   text-align: left;
   font-size: 17px;
 }
-.sg button:hover {
-  background: var(--line);
+@media (hover: hover) {
+  .sg button:hover {
+    background: var(--line);
+  }
 }
 .sg button[aria-pressed='true'],
 .times button[aria-pressed='true'] {
@@ -276,12 +284,18 @@ svg.i {
   border-radius: 12px;
   width: 100%;
 }
-.row:hover,
 .row[aria-selected='true'] {
   background: var(--soft);
 }
-.row.no:hover {
-  background: none;
+@media (hover: hover) {
+  .row:hover {
+    background: var(--soft);
+  }
+}
+@media (hover: hover) {
+  .row.no:hover {
+    background: none;
+  }
 }
 .row > span:not(.ds, .bg) {
   flex: 1;
@@ -337,5 +351,9 @@ dialog h3 {
   * {
     transition: none !important;
     animation: none !important;
+  }
+  /* it cannot turn, so it fades while it looks for you */
+  #loc.wait svg {
+    opacity: 0.35;
   }
 }

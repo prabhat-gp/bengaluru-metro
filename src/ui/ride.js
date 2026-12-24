@@ -147,6 +147,15 @@ const setTo = (r, s) => {
   M.setTime(r.j.day + d, s - r.off);
   M.clock.speed = r.at == 'go' ? (r.paused ? 0 : r.sp) : 1;
 };
+// the view that belongs to this part of the ride
+export const rideView = (ms) => {
+  const r = st.ride,
+    l = r.j.legs[r.i];
+  if (r.at == 'change') return lookChange(l, r.j.legs[r.i + 1], ms);
+  if (r.at != 'go') return lookWalk(r.at == 'in' ? 0 : 1, ms);
+  if (!M.following) M.follow({ tr: l.trip, off: r.off }); // somebody has looked elsewhere
+  M.goTo({ d: phone() ? 120 : 92, p: 0.25, a: 0.5 }, still ? 1 : ms);
+};
 const startLeg = (i) => {
   const r = st.ride,
     l = r.j.legs[i];
@@ -161,7 +170,7 @@ const startLeg = (i) => {
   setTo(r, l.dep - (r.sp > 10 ? 8 : 21)); // in time to see the doors open and people get on
   M.follow({ tr: l.trip, off: r.off });
   M.cabin = r.cab;
-  M.goTo({ d: phone() ? 120 : 92, p: 0.25, a: 0.5 }, still ? 1 : undefined);
+  rideView();
 };
 export const ride = () => {
   const j = trip();
@@ -184,31 +193,36 @@ export const getIn = () => {
   startLeg(0);
   drawRide();
 };
+// this train has brought you there and its doors have been open for a moment
+const doneAt = (r, l) => l.arr + (r.sp > 10 ? 2 : 13);
+// off this train: to the next one, or out of the station
+const endLeg = () => {
+  const r = st.ride;
+  if (r.i == r.j.legs.length - 1) {
+    r.at = 'out';
+    r.now = r.j.arr;
+    M.clock.speed = 1;
+    M.cabin = 0;
+    M.cut = 0;
+    drawRide();
+    lookWalk(1);
+  } else {
+    M.clock.speed = 0;
+    r.at = 'change';
+    r.since = performance.now();
+    drawRide();
+    lookChange(r.j.legs[r.i], r.j.legs[r.i + 1]);
+  }
+};
 export const rideTick = () => {
   const r = st.ride;
   if (!r || !M) return;
   if (r.at == 'go') {
-    r.now = M.rel(r.off);
+    r.off = (M.clock.day - r.j.day) * DAY; // at midnight the clock starts over
+    r.now = r.off + M.clock.t;
     const l = r.j.legs[r.i];
     r.under = M.trainInfo({ tr: l.trip, off: r.off }).under;
-    if (r.now >= l.arr + (r.sp > 10 ? 2 : 13)) {
-      if (r.i == r.j.legs.length - 1) {
-        r.at = 'out';
-        r.now = r.j.arr;
-        M.clock.speed = 1;
-        M.cabin = 0;
-        M.cut = 0;
-        drawRide();
-        lookWalk(1);
-      } else {
-        M.clock.speed = 0;
-        r.at = 'change';
-        r.since = performance.now();
-        drawRide();
-        lookChange(l, r.j.legs[r.i + 1]);
-      }
-      return;
-    }
+    if (r.now >= doneAt(r, l)) return endLeg();
   } else if (r.at == 'change' && performance.now() - r.since > 12000) return board();
   drawRide();
 };
@@ -235,7 +249,9 @@ export const skip = () => {
   if (r.at != 'go') return;
   const l = r.j.legs[r.i],
     k = l.stops.findIndex((s, i) => i && s.arr > r.now + 3 + 2 * Math.max(1, Math.min(6, r.sp)));
-  rideGo(r.i, k < 0 ? l.stops.length - 1 : k);
+  if (k > 0) return rideGo(r.i, k);
+  setTo(r, doneAt(r, l)); // already coming in at the last stop, or standing there: on you go
+  endLeg();
 };
 export const pause = () => {
   const r = st.ride;

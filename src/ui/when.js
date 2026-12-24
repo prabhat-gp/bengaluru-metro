@@ -85,8 +85,8 @@ export const pickMode = (mode) => {
   setWhen(mode, n.day + Math.floor(s / DAY), s % DAY);
 };
 export const readWhen = () => {
-  const [h, m] = ($('wt').value || '0:0').split(':').map(Number);
-  setWhen(st.when?.by ? 'by' : 'at', +$('wd').value, h * 3600 + m * 60);
+  const [h, m] = $('wt').value.split(':').map(Number);
+  setWhen(st.when?.by ? 'by' : 'at', +$('wd').value, $('wt').value ? h * 3600 + m * 60 : planTime().t); // emptied: the time stays
 };
 
 /* ---------- the clock at the top: the time in the city, and its light ---------- */

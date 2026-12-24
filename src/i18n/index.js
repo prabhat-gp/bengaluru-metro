@@ -39,9 +39,15 @@ export const place = (name) => {
 export const sign = (text) => (dict ? text.split('/').map(place).join('/') : text);
 export const locale = () => ({ en: 'en-IN', kn: 'kn-IN', hi: 'hi-IN' })[lang];
 
+let asked = 0;
+// answers whether it is the one that was asked for last. Fails, and changes nothing, when its file doesn't load
 export async function setLang(l) {
   if (!LANGS.some((q) => q[0] == l)) l = 'en';
-  dict = l == 'kn' ? (await import('./kn.js')).default : l == 'hi' ? (await import('./hi.js')).default : null;
+  const id = ++asked,
+    d = l == 'kn' ? (await import('./kn.js')).default : l == 'hi' ? (await import('./hi.js')).default : null;
+  if (id != asked) return false;
+  dict = d;
   lang = l;
   document.documentElement.lang = l;
+  return true;
 }
