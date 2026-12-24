@@ -5,7 +5,7 @@ import { makePlanner } from '../src/core/planner.js';
 
 const read = (f) => fs.readFileSync(new URL('../public/data/' + f, import.meta.url)),
   N = JSON.parse(read('net.json')),
-  P = makePlanner(N, JSON.parse(read('buses.json')), {}),
+  P = makePlanner(N, JSON.parse(read('buses.json')), { walks: new Uint8Array(read('walks.bin')) }),
   bad = [],
   far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 // how far a point is from the tracks of a station
@@ -51,6 +51,23 @@ for (const s of P.S) {
     }
   }
 }
-console.log(`${P.S.length} stations, ${exits} exits, ${bridges} ways over foot bridges, ${bad.length} wrong`);
+// every walk between a place and a station: from the exit it names, to the place
+let walks = 0;
+N.places.forEach(([name, , x, z], i) => {
+  for (const q of P.waysOf({ x, z, i }, 1)) {
+    if (q.mode != 'walk') continue;
+    const e = P.exit(q.ex) || q.s,
+      [w] = P.trace(q, { place: 1, x, z, i }),
+      up = e.over ? e.over.p.length - 1 : 0; // the part on the foot bridge
+    if (w.rough) continue; // a straight line, where the streets are not known
+    walks++;
+    const [a, b] = [w.p[up], w.p.at(-1)];
+    if (e.s !== undefined && P.S[e.s] != q.s) bad.push(`${name}: the walk to ${q.s.name} names an exit of another station`);
+    if (far(a, [e.x, e.z]) > 25)
+      bad.push(`${name}: the walk from ${q.s.name} starts ${far(a, [e.x, e.z]).toFixed()} m from its exit`);
+    if (far(b, [x, z]) > 160) bad.push(`${name}: the walk from ${q.s.name} ends ${far(b, [x, z]).toFixed()} m from it`);
+  }
+});
+console.log(`${P.S.length} stations, ${exits} exits, ${bridges} ways over foot bridges, ${walks} walks, ${bad.length} wrong`);
 bad.forEach((b) => console.log('  ' + b));
 process.exitCode = bad.length ? 1 : 0;

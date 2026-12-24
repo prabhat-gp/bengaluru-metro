@@ -5,7 +5,7 @@
   "description": "Find your way on the Bengaluru metro, in 3D",
   "type": "module",
   "engines": {
-    "node": ">=20.19"
+    "node": "^20.19.0 || ^22.13.0 || >=24"
   },
   "scripts": {
     "dev": "vite",
@@ -21,6 +21,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
+    "espree": "^11.2.0",
     "globals": "^17.15.1",
     "prettier": "^3.10.3",
     "vite": "^8.4.5"

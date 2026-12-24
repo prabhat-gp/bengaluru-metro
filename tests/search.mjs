@@ -21,7 +21,7 @@ for (const l of ['en', 'kn', 'hi']) {
     return r[0]?.s?.i !== s.i && !(r[0]?.kind == 'station' && r[0].name == s.name);
   });
   const areas = names.filter((n) => n[6] == 'area' && n[5] < 3 && n[1]);
-  const lost = areas.filter((n) => !P.search(place(n[0])).length);
+  const lost = areas.filter((n) => P.nearest(n[3], n[4])[0].m < 18000 && !P.search(place(n[0])).length); // the list has nothing farther out
   const known = [
     ['en', 'church street', 'Church Street'],
     ['kn', 'ಚರ್ಚ್ ಸ್ಟ್ರೀಟ್', 'Church Street'],
@@ -52,6 +52,6 @@ for (const l of ['en', 'kn', 'hi']) {
     '| wrong:',
     JSON.stringify(known),
   );
-  bad += miss.length + known.length;
+  bad += miss.length + lost.length + known.length;
 }
 process.exit(bad ? 1 : 0);

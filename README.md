@@ -40,7 +40,7 @@ A trip can be shared as a link: `#from=ETCT&to=p:Church Street`. Stations go by 
 
 - The planner is on screen before the 3D code has loaded. Only the blocks of the city near the view are fetched.
 - `src/scene/loop.js` measures each frame and turns down sharpness, shadows and detail in steps when a device can't keep up.
-  It draws at most 30 pictures a second, and fewer when nothing moves.
+  It draws 30 pictures a second, 15 when nothing moves, and up to 60 while you drag if the device has room for that.
 - `src/scene/warm.js` makes the graphics programs ready while the map stands still, so the first flight into the city doesn't stutter.
 - Where WebGL 2 is missing, or a part of the 3D view can't run, the flat map stays and everything else works.
 

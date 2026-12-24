@@ -32,6 +32,7 @@ The current one is valid from 5 Dec 2026 to 5 Dec 2027.
    - `node tests/words.mjs` and `node tests/search.mjs`: every text and station name in Kannada and Hindi, and that search finds them.
    - `node tests/exits.mjs`: one letter is one exit, nothing ends under the tracks, foot bridges and walks start and end where they should.
 
+   Each of them ends with an error (exit code 1) when something is wrong.
    Put `SEED=5` in front for other trips, `N=90` for how many `doors` tries, `SECS=25` for how long `sense` and `by` run.
 
 Running steps 6 again with the same input gives the same files, byte for byte.
@@ -56,17 +57,17 @@ Running steps 6 again with the same input gives the same files, byte for byte.
 
 ## The city (rarely)
 
-| Step | Command | Source and licence |
-| --- | --- | --- |
-| Buildings | `overturemaps download --bbox=77.445,12.80,77.785,13.078 -f geoparquet --type=building -o WORK/ov/b.parquet` | Overture Maps, ODbL |
-| Roads | the same with `--type=segment -o WORK/ov/s.parquet` | Overture Maps, ODbL |
-| Roads of the whole district | `overturemaps download --bbox=77.31,12.64,77.86,13.27 -f geoparquet --type=segment -o WORK/ov/wide.parquet` | Overture Maps, ODbL |
-| Heights | GHSL built-up height 2018, 100 m, tile R8_C26, unzipped into `WORK/ghsl/` | European Commission JRC, CC BY 4.0 |
-| Satellite, only to see where it is green | in an empty folder TILES: `node get_satellite.mjs`, then `python build_ground.py TILES WORK OUT` | Sentinel-2 cloudless 2016/2017 by EOX, CC BY 4.0 |
-| Places and exit signs | `get_places.mjs` (how to run it is in the file) makes a new `pois.json`; copy it to `tools/data/` | OpenStreetMap through OpenFreeMap, ODbL |
-| More exit names and floor plans | read by hand into `tools/data/exits.json` | Bengawalk by Diagram Chasing, github.com/Vonter/bmrcl-station-app, MIT (`tools/data/bengawalk_LICENSE.txt`) |
-| Bake | `python build_city.py WORK OUT`, after `build_net.py`, which leaves `WORK/net.json` for it | |
-| Only the main roads of the wide map | `python build_roads.py WORK OUT` changes just that part of `base.js`, in a few seconds | |
+| Step                                     | Command                                                                                                      | Source and licence                                                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Buildings                                | `overturemaps download --bbox=77.445,12.80,77.785,13.078 -f geoparquet --type=building -o WORK/ov/b.parquet` | Overture Maps, ODbL                                                                                         |
+| Roads                                    | the same with `--type=segment -o WORK/ov/s.parquet`                                                          | Overture Maps, ODbL                                                                                         |
+| Roads of the whole district              | `overturemaps download --bbox=77.31,12.64,77.86,13.27 -f geoparquet --type=segment -o WORK/ov/wide.parquet`  | Overture Maps, ODbL                                                                                         |
+| Heights                                  | GHSL built-up height 2018, 100 m, tile R8_C26, unzipped into `WORK/ghsl/`                                    | European Commission JRC, CC BY 4.0                                                                          |
+| Satellite, only to see where it is green | in an empty folder TILES: `node get_satellite.mjs`, then `python build_ground.py TILES WORK`                 | Sentinel-2 cloudless 2016/2017 by EOX, CC BY 4.0                                                            |
+| Places and exit signs                    | `get_places.mjs` (how to run it is in the file) makes a new `pois.json`; copy it to `tools/data/`            | OpenStreetMap through OpenFreeMap, ODbL                                                                     |
+| More exit names and floor plans          | read by hand into `tools/data/exits.json`                                                                    | Bengawalk by Diagram Chasing, github.com/Vonter/bmrcl-station-app, MIT (`tools/data/bengawalk_LICENSE.txt`) |
+| Bake                                     | `python build_city.py WORK OUT`, after `build_net.py`, which leaves `WORK/net.json` for it                   |                                                                                                             |
+| Only the main roads of the wide map      | `python build_roads.py WORK OUT` changes just that part of `base.js`, in a few seconds                       |                                                                                                             |
 
 After any of these, finish with step 6 above.
 
@@ -81,6 +82,7 @@ After a change there: steps 3 to 7 above again. Corrections on openstreetmap.org
 
 The timetable marks every door and lift of a foot bridge as an exit of its own, and leaves out where the bridge comes down on the other side of the road.
 `tools/data/exits.json` puts that right for 44 stations. It was checked by hand on 23 and 24 Dec 2026:
+
 - `drop` lists the marks to leave out: a letter, `""` for one without a letter, `"*"` for all, or a position.
 - `set` changes an exit that is in the right place: `[[letter or position, {"letter": "C", "sign": "Jogupalya", "shut": 1}]]`, with only the parts that change.
 - `exits` is what is added.
@@ -94,6 +96,7 @@ How sure a letter is, best first: the official sign in a photo, the official flo
 Letters run clockwise around most stations, which helps to spot a wrong one. A lift to the street usually has a letter of its own.
 
 Still to find out, best on the spot:
+
 - No exits in any source: S.G. Palya, N.S. Palya, IIM Bilekahalli, Hulimavu (`tests/exits.mjs` lists them).
 - On a sign or plan, but nobody confirms they are open, so the app leaves them out: City Railway Station B (temple side), Banashankari C (Taluk side), Vijayanagar C,
   Goraguntepalya D (Taj hotel side), Peenya A.

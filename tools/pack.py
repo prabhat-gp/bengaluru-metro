@@ -18,6 +18,7 @@ for n in ('walks', 'busways'):
     if there(n + '.js'): write(n + '.bin', base64.b64decode(re.search(r'"([^"]*)"', js(n)).group(1)))
 if there('city'):
     k = 0
-    for f in os.listdir(A + '/city'):
+    for f in sorted(os.listdir(A + '/city')):
+        if not f.endswith('.js'): continue
         name, data = re.match(r'METRO_BLOCK\("([^"]+)","([^"]+)"', open(f'{A}/city/{f}').read()).groups(); write(f'city/{name}.bin', base64.b64decode(data)); k += 1
     print(k, 'city blocks')
