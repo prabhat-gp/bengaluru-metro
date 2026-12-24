@@ -19,7 +19,7 @@ self.addEventListener('activate', (e) =>
 
 // the page: the newest one, or the kept one when the network is gone, broken or very slow
 const page = async (r) => {
-  const own = await (await caches.open(APP)).match('index.html'),
+  const own = await (await caches.open(APP)).match('./'),
     net = fetch(r);
   if (!own) return net;
   const fresh = net.then(

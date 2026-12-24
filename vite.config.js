@@ -26,7 +26,7 @@ const offline = () => ({
   enforce: 'post',
   generateBundle(_, bundle) {
     const files = [
-      'index.html',
+      './', // the page, under the address people open: some hosts send index.html on to it, and a page that was sent on cannot be kept
       ...Object.keys(bundle).filter((f) => /\.(js|css)$/.test(f) || FONTS.test(f)),
       ...list(DATA)
         .map((f) => relative('public', f).replaceAll('\\', '/'))
