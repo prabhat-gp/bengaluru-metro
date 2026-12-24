@@ -748,17 +748,22 @@ export function makePlanner(N, B, later = {}) {
      First a trip at about the right time shows how long it takes; then the same is asked again for that time of day, since buses and traffic change */
   const abs = (j) => j.day * DAY + j.arr + lead(j.end);
   const norm = (T) => [Math.floor(T / DAY), T - Math.floor(T / DAY) * DAY];
-  function departuresBy(w, day, t, n = 6) {
+  const leaving = (w, j) => j.day * DAY + j.dep - lead(w.a);
+  function departuresBy(w, day, t, n = 6, from = -Infinity) {
     const T = day * DAY + t,
       span = (w.time || 60) * 60;
     for (const back of [4500, 14400]) {
-      const l = departures(w, ...norm(T - span - back), 90).filter((j) => !j.end.none && abs(j) <= T && T - abs(j) < 4 * 3600);
+      const l = departures(w, ...norm(T - span - back), 90).filter(
+        (j) => !j.end.none && abs(j) <= T && T - abs(j) < 4 * 3600 && leaving(w, j) >= from,
+      );
       if (l.length) return l.slice(-n);
     }
     return [];
   }
-  function tripBy(from, to, day, t) {
-    const T = day * DAY + t;
+  /* now: this moment in seconds, if it matters. When the time to be there is still ahead, a train that has left is of no use */
+  function tripBy(from, to, day, t, now = Infinity) {
+    const T = day * DAY + t,
+      ahead = now < T;
     let guess = 3600,
       r = null;
     for (let k = 0; k < 3; k++) {
@@ -770,18 +775,31 @@ export function makePlanner(N, B, later = {}) {
       if (q.closed || Math.abs(next - guess) < 420) break;
       guess = Math.min(next, 4 * 3600);
     }
-    const inTime = (q) => q.ways.map((w) => ({ ...w, deps: departuresBy(w, day, t) })).filter((w) => w.deps.length),
-      leave = (w) => w.deps.at(-1).day * DAY + w.deps.at(-1).dep - lead(w.a);
+    const inTime = (q) =>
+        q.ways
+          .map((w) => ({ ...w, deps: departuresBy(w, day, t, 6, ahead ? now - 60 : undefined) }))
+          .filter((w) => w.deps.length),
+      last = (l) => Math.max(...l.map((w) => leaving(w, w.deps.at(-1))));
     let ways = inTime(r);
-    // is there a way that lets you leave clearly later? Mostly near the last trains of the night
-    for (let k = 0; k < 3 && ways.length; k++) {
-      const later = Math.max(...ways.map(leave)) + 480,
+    // is there a way that lets you leave clearly later? Mostly near the last trains of the night. One moment with a long wait does not mean there is none after it
+    for (let k = 0, miss = 0, step = 480; k < 6 && miss < 3 && ways.length; k++) {
+      const later = last(ways) + step,
         q = later < T && trip(from, to, ...norm(later));
-      if (!q || !q.ways || q.closed || later + q.ways[0].time * 60 > T) break;
-      r = q;
-      ways = inTime(q);
+      if (!q || !q.ways || q.closed) break;
+      const l = q.ways.some((w) => later + w.time * 60 <= T) ? inTime(q) : [];
+      if (l.length && last(l) > last(ways)) {
+        r = q;
+        ways = l;
+        miss = 0;
+        step = 480;
+      } else {
+        miss++;
+        step += 360;
+      }
     }
-    return ways.length ? { ...r, closed: undefined, ways, by: 1 } : { ...r, late: 1, by: 1 };
+    if (ways.length) return { ...r, closed: undefined, ways, by: 1 };
+    const q = ahead ? trip(from, to, ...norm(now)) : r; // the first ones from now on
+    return q && { ...q, ...(q.ways ? { late: 1 } : {}), by: 1 };
   }
 
   // the closest stations to a place, for lists: how far, and how long on foot

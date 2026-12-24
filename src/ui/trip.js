@@ -62,15 +62,21 @@ export const find = (keep) => {
     a = st.from,
     b = st.to,
     by = st.when?.by,
-    same = a.name == b.name && !a.place == !b.place && !a.me;
-  st.ex = null;
+    c = P.now(),
+    same = a.name == b.name && !a.place == !b.place && !a.me,
+    way = keep && st.way && st.res?.ways?.[st.way]?.sign; // another way than the best was chosen: it stays
+  if (!keep) st.ex = null;
   st.open = null;
-  const r = same ? null : by ? P.tripBy(at(a), at(b), n.day, n.t) : P.trip(at(a), at(b), n.day, n.t);
+  const r = same ? null : by ? P.tripBy(at(a), at(b), n.day, n.t, c.day * DAY + c.t) : P.trip(at(a), at(b), n.day, n.t);
   st.res = r && !r.onfoot && !r.none ? r : null;
   st.none = !!r?.none;
   st.why = r ? '' : same ? 'same' : 'none';
   st.foot = r?.onfoot || r?.none;
-  if (st.res?.ways) pickWay(0);
+  if (st.res?.ways) {
+    const i = way ? st.res.ways.findIndex((w) => w.sign == way) : 0;
+    if (i > 0) pickWay(i);
+    if (i < 1 || !trip()) pickWay(0);
+  }
   if (!st.res?.alone && st.res && !trip()) {
     st.res = null;
     st.why = 'none';

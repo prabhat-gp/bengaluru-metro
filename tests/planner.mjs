@@ -1,6 +1,6 @@
 // Checks the trip planner against slower methods that are hard to get wrong. Run: node tests/planner.mjs GTFS_FOLDER [part]
 // part: metro (trains, fares, first and last trains, boards, names), doors (best way from door to door), sense (no silly answers), by (arrive by a time), or nothing for all
-// GTFS_FOLDER: the unzipped feed from https://github.com/Vonter/bmrcl-gtfs
+// GTFS_FOLDER: the unzipped feed from https://github.com/Vonter/bmrcl-gtfs. SEED=5 in front: other trips. Ends with an error when something is wrong
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -40,13 +40,22 @@ const N = json('net.json'),
       });
     return r.map((x) => Object.fromEntries(h.map((k, i) => [k, x[i]])));
   };
-let seed = 7;
+let seed = +process.env.SEED || 7,
+  wrong = 0;
 const rnd = (n) => (seed = (seed * 16807) % 2147483647) % n;
 const days = { weekday: 20809, monday: 20808, sunday: 20807, holiday: null };
 for (const k of Object.keys(N.exceptions))
   if (N.exceptions[k] == 'holiday' && !days.holiday)
     days.holiday = Date.UTC(+k.slice(0, 4), k.slice(4, 6) - 1, +k.slice(6)) / 864e5;
-for (const [k, f] of Object.entries({ metro, doors, sense, by })) if (!PART || PART == k) f();
+const PARTS = { metro, doors, sense, by },
+  ONE = P.S.length;
+if (PART && !PARTS[PART]) {
+  console.log(`There is no part "${PART}". It is one of: ${Object.keys(PARTS).join(', ')}`);
+  process.exit(1);
+}
+for (const k in PARTS) if (!PART || PART == k) PARTS[k]();
+if (wrong) console.log(`${wrong} WRONG`);
+process.exitCode = wrong ? 1 : 0;
 
 function metro() {
   const stops = Object.fromEntries(csv('stops').map((s) => [s.stop_id, s.parent_station || s.stop_id])),
@@ -141,8 +150,8 @@ function metro() {
       bad++;
     }
     for (let k = 0; k < 700; k++) {
-      const a = rnd(88),
-        b = rnd(88),
+      const a = rnd(ONE),
+        b = rnd(ONE),
         t = 14400 + rnd(72000);
       if (a == b) continue;
       n++;
@@ -217,8 +226,8 @@ function metro() {
   console.log(`${fn} fares checked: ${fb} wrong`);
   let lb = 0;
   for (let k = 0; k < 150; k++) {
-    const a = rnd(88),
-      b = rnd(88);
+    const a = rnd(ONE),
+      b = rnd(ONE);
     if (a == b) continue;
     const l = P.last(a, b, days.weekday);
     if (
@@ -295,8 +304,10 @@ function metro() {
     nagasandra: 'Nagasandra',
     konankunte: 'Konanakunte Cross',
   };
+  let lost = 0;
   for (const q in want) {
     const r = P.search(q);
+    if (want[q] && r[0]?.name != want[q]) lost++;
     console.log(
       q.padEnd(14),
       '→',
@@ -307,6 +318,7 @@ function metro() {
       want[q] && r[0]?.name != want[q] ? '   <<< expected ' + want[q] : '',
     );
   }
+  wrong += bad + fl + fb + lb + bb + all + lost;
 }
 
 /* the best way from door to door. The planner stops looking as soon as nothing better is possible; here every station at both ends is tried with every way of getting there */
@@ -320,7 +332,7 @@ function doors() {
     night = 0,
     modes = {};
   seed = +process.env.SEED || 11;
-  const some = () => (rnd(5) ? { i: rnd(N.places.length) } : { s: P.S[rnd(88)] }),
+  const some = () => (rnd(5) ? { i: rnd(N.places.length) } : { s: P.S[rnd(ONE)] }),
     spot = (o) => (o.s ? o : { x: N.places[o.i][2], z: N.places[o.i][3], i: o.i }),
     name = (o) => (o.s ? o.s.name : N.places[o.i][0]);
   const gapOf = (o) => (o.s ? 0 : Math.min(...P.S.map((s) => Math.hypot(s.x - o.x, s.z - o.z))) * 0.0013),
@@ -338,7 +350,7 @@ function doors() {
       const q = P.timed(q0, day, t);
       if (!q) continue;
       const go = t + (q.min + P.inside(q)) * 60;
-      for (let j = 0; j < 88; j++) {
+      for (let j = 0; j < ONE; j++) {
         if (!Z[j].length || j == q.s.i) continue;
         const m = P.plan(q.s.i, j, day, go, 1)[0];
         if (!m) continue;
@@ -410,6 +422,7 @@ function doors() {
   console.log(
     `${sum} trips from door to door, every station and every way tried: ${bad} wrong, ${night} of them at night, ${none} with no metro near enough. The planner needed ${(tried / sum).toFixed(0)} pairs of stations on average, slowest ${worst.toFixed(0)} ms. ${JSON.stringify(modes)}. ${Date.now() - T0} ms`,
   );
+  wrong += bad;
 }
 
 /* no silly answers: thousands of random trips at every hour. The metro does the travelling, a bus or an auto only the part to a station near the door */
@@ -431,7 +444,7 @@ function sense() {
       return { x: p[2], z: p[3], i, name: p[0] };
     },
     station = () => {
-      const s = P.S[rnd(88)];
+      const s = P.S[rnd(ONE)];
       return { s, name: s.name };
     };
   while (Date.now() - T0 < secs * 1000) {
@@ -483,6 +496,7 @@ function sense() {
   console.log(
     `${C.trips} random trips at every hour: ${n} silly answers. ${C['no train']} need no train, ${C['no metro near']} have no metro near enough, ${C.night} wait for the first train. Slowest ${slow.toFixed(0)} ms`,
   );
+  wrong += n;
 }
 
 // arrive by a time: everybody has to be there in time, the last train that makes it has to be offered, and leaving clearly later must not work
@@ -541,7 +555,8 @@ function by() {
     for (let s = best + 480; s < T; s += 240) {
       const q = P.trip(end(a), end(b), Math.floor(s / D), s % D),
         w = q?.ways?.[0];
-      if (w && s + w.time * 60 <= T) {
+      // the real moment of arrival: when the metro has closed it is tomorrow
+      if (w && w.j.day * D + w.j.arr + P.lead(w.b) <= T) {
         early++;
         if (s - best > 900 && t > 5 * 3600)
           /* after midnight, among the very last trains, a way a little better may be missed */ flag(
@@ -557,4 +572,5 @@ function by() {
   console.log(
     `${n} trips to be there by a time: ${m} wrong, ${none} with nothing in time, ${early} could leave a little later another way. Slowest ${slow.toFixed(0)} ms`,
   );
+  wrong += m;
 }
