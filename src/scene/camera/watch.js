@@ -14,6 +14,8 @@ const SHOT = 13, // seconds, the longest one
     ...[-0.42, -0.21, 0, 0.21, 0.42].map((aside) => [aside, 0.3]),
     ...[-0.3, 0, 0.3].map((aside) => [aside, 0.2]),
   ],
+  ANGLES = [0.42, 0.68, 1, 1.4, 1.85, 2.3, 2.7], // 0 is behind the train, π in front of it
+  RIDE_ANGLES = [0.2, 0.28, 0.38, 0.5, 0.64], // on a ride you look where the train goes
   IN_THE_OPEN = 7; // metres: height of a track on a viaduct
 
 // How a train is filmed: distances, tilts and directions (0 is behind it, π in front of it), and how fast the view turns
@@ -27,20 +29,23 @@ const ORDER = ['front', 'beside', 'above', 'front', 'behind', 'beside', 'above',
   IN_ORDER = 3; // so many kinds are tried before it keeps what it has
 
 /** Finds directions to look at a train from: with nothing in the way, and never from inside a house or a tree */
-export function makeWatch(world, { timeOf, trackOf, headingAt, watched }) {
-  const { screen, view, clock, uniforms, pointAt, positionOn, directionOf, city } = world;
+export function makeWatch(world, { timeOf, trackOf, headingAt, watched, leadOf }) {
+  const { screen, view, clock, uniforms, pointAt, positionOn, directionOf, city, rig } = world;
 
   const momentOf = (train, second) => {
     const time = timeOf(train) + second * clock.speed,
       track = trackOf(train),
       along = positionOn(train.run, time),
+      direction = directionOf(train.run, time),
       shown = watched(track, along),
+      middle = pointAt(track, shown + direction * leadOf(), {}),
       points = [-2.4, -1.2, 0, 1.2, 2.4].map((car) => {
         const place = pointAt(track, shown + car * CAR, {});
         place.y = Math.max(1, place.y + 2.6);
         return place;
       });
-    return { points, middle: points[2], heading: headingAt(track, along, directionOf(train.run, time)) };
+    middle.y = Math.max(1, middle.y + 2.6);
+    return { points, middle, heading: headingAt(track, along, direction) };
   };
   const cameraAt = ({ middle, heading }, { a, p, d }) => ({
     x: middle.x + d * Math.sin(a + heading) * Math.cos(p),
@@ -87,14 +92,16 @@ export function makeWatch(world, { timeOf, trackOf, headingAt, watched }) {
   /** near: a view { a, p } to stay close to. Without one the sun decides */
   const bestView = (train, { seconds = [4.5, 9], distances = [view.d], near, tilts = [0.2, 0.28, 0.4, 0.56] } = {}) => {
     const sun = sunSide(train),
-      views = [0.42, 0.68, 1, 1.4, 1.85, 2.3, 2.7].flatMap((angle) =>
+      views = (rig.isRiding ? RIDE_ANGLES : ANGLES).flatMap((angle) =>
         [angle, -angle].flatMap((a) => tilts.flatMap((p) => distances.map((d) => ({ a, p, d })))),
       ),
       clear = clearness(train, views, seconds);
     const lost = ({ a, p, d }) =>
       near
         ? Math.abs(wrapAngle(a - near.a)) * 0.38 + Math.abs(p - near.p) * 0.9
-        : Math.abs(wrapAngle(a - sun)) * 0.2 + Math.abs(p - 0.27) * 1.1 + (d - distances[0]) * 0.001;
+        : (rig.isRiding ? Math.abs(a) * 0.9 : Math.abs(wrapAngle(a - sun)) * 0.2) +
+          Math.abs(p - 0.27) * 1.1 +
+          (d - distances[0]) * 0.001;
     let best = 0,
       most = -Infinity;
     views.forEach((candidate, i) => {

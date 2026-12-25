@@ -206,6 +206,10 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     set driverView(isOn) {
       rig.driverView = isOn;
     },
+    /** On a ride the camera looks where the train goes */
+    set isRiding(isOn) {
+      rig.isRiding = isOn;
+    },
     /** Looks into an underground station */
     get cutaway() {
       return rig.cutaway;

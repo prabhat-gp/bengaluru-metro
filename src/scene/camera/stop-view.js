@@ -6,6 +6,7 @@ const SLOWEST = 5.5, // the clock goes no faster than this while a train stands
   FARTHEST = 330, // metres
   MOVE_TIME = 1.7, // seconds
   OPEN_ROOF = 84, // metres around the middle
+  ROOF_OPENS = [260, 130], // metres from the train you ride on to the station
   ALONG_PLATFORM = [-16, -8, 0, 8, 16];
 
 /**
@@ -97,9 +98,27 @@ export function makeStopView(world) {
     return { ...place, ...best };
   };
 
+  // on a ride the roof is open while the train is there, also when it only passes by
+  const passedStation = () => {
+    const train = rig.following;
+    if (!rig.isRiding || !train || rig.driverView) return null;
+    const { x, y, z } = rig.placeOf(train),
+      { s: stations, l: line } = train.run.pattern,
+      [far, near] = ROOF_OPENS;
+    if (y < -5) return null;
+    const [nearest] = stations
+      .map((station) => platformAt(station, line))
+      .map((platform) => ({ platform, metres: Math.hypot(platform.x - x, platform.z - z) }))
+      .sort((a, b) => a.metres - b.metres);
+    const open = smoother(clamp((far - nearest.metres) / (far - near)));
+    return open && nearest.platform.y > -5 ? { x: nearest.platform.x, z: nearest.platform.z, open } : null;
+  };
   const setRoof = () => {
+    const passed = passedStation(),
+      open = stop && !stop.isBelow ? smoother(Math.min(1, share * 1.25)) : 0;
     if (pickedRoof) openRoof.value.set(...pickedRoof);
-    else if (stop && !stop.isBelow) openRoof.value.set(stop.x, stop.z, OPEN_ROOF * smoother(Math.min(1, share * 1.25)));
+    else if (passed && passed.open >= open) openRoof.value.set(passed.x, passed.z, OPEN_ROOF * passed.open);
+    else if (open) openRoof.value.set(stop.x, stop.z, OPEN_ROOF * open);
     else openRoof.value.set(0, 0, 0);
   };
   return {

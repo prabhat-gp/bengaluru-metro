@@ -16,6 +16,7 @@ const BOUNDS = { west: -30000, east: 34000, north: -38000, south: 36000 },
   GAP = 6, // metres between the camera and what stands around it
   IN_CAB = 240,
   GLIDE = 2600, // milliseconds
+  LEAD = 45, // metres from the middle of the train towards its front: there the camera looks on a ride
   REST = 8000, // after the last touch
   // seconds
   CUT = 0.2, // until the picture is black, and as long until it is back
@@ -33,6 +34,8 @@ export const newRig = () => ({
   following: null,
   lastFollowed: null,
   hasJumped: false, // the train is somewhere else at once
+  isRiding: false, // you are on the train: the camera stays behind it and looks where it goes
+  lead: 0, // metres in front of the middle of the train that it looks at
   driverView: false,
   cabShare: 0, // how near the camera is to the driver's seat
   cutaway: false, // looks into an underground station
@@ -186,6 +189,7 @@ export function makeCamera(world) {
     trackOf,
     headingAt,
     watched,
+    leadOf: () => (rig.isRiding ? LEAD : 0),
   });
   // a clean cut to another view of the train, through a short moment of black
   const cutTo = (next) => (rig.cut ??= { next, time: 0 });
@@ -338,10 +342,12 @@ export function makeCamera(world) {
     if (!train) return target;
     const time = timeOf(train),
       track = trackOf(train),
+      direction = directionOf(train.run, time),
       along = watched(track, positionOn(train.run, time)),
-      place = pointAt(track, along, {}),
-      heading = headingAt(track, along, directionOf(train.run, time)),
+      place = pointAt(track, along + direction * rig.lead, {}),
+      heading = headingAt(track, along, direction),
       pace = 1.6 * clamp(clock.speed, 1, 8);
+    rig.lead += ((rig.isRiding ? LEAD : 0) - rig.lead) * Math.min(1, dt * 1.6);
     train.heading ??= heading;
     train.heading += wrapAngle(heading - train.heading) * Math.min(1, dt * pace);
     train.share = Math.min(1, (train.share || 0) + dt / 2.2);
