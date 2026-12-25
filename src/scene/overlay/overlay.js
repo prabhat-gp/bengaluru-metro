@@ -153,16 +153,17 @@ export function makeOverlay(world) {
     });
     return result;
   };
-  // list: { mode, points, rough }. rough: the road is not known, so it is drawn in pieces
+  // list: { mode, points, rough, isHideable }. rough: the road is not known, so it is drawn in pieces.
+  // isHideable: gone, not faint, where something is in front of it
   const setWalks = (list) => {
     paths.forEach(bands.remove);
     paths = (list || [])
       .filter(({ points }) => points?.length > 1)
-      .flatMap(({ mode, points, rough }) => {
+      .flatMap(({ mode, points, rough, isHideable }) => {
         const { fragment, order, width, opacity, step } = PATHS[mode] ?? PATHS.road,
           stepped = inSteps(points, step);
         // in front of everything where it is in the open, faint where something hides it
-        return [false, true].map((isInOpen) => {
+        return (isHideable ? [true] : [false, true]).map((isInOpen) => {
           const kind = rough ? BROKEN : PLAIN,
             path = bands.add(stepped, { kind, order: order + (isInOpen ? 0.1 : 0), fragment, uniforms: { uDotSpacing } });
           path.mesh.material.depthTest = isInOpen;

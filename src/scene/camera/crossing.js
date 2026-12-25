@@ -1,7 +1,9 @@
 const OPEN_ROOF = 110, // metres around the middle
   BELOW_TRACKS = -5,
   STAIR_LENGTH = 1.7, // metres for each metre of height
-  WALK = 20; // metres on each platform
+  WALK = 15, // metres on each platform
+  TO_EDGE = 3, // metres from the middle of the upper platform to where the stairs reach it
+  TURN = 0.88; // how far the camera turns from the upper platform to the lower one
 
 /** The way from one platform to the other at a station, and a view that shows both */
 export function makeCrossing({ network, planner, tracks, platformAt }) {
@@ -11,7 +13,15 @@ export function makeCrossing({ network, planner, tracks, platformAt }) {
       track = tracks[line],
       isIsland = track.islands.includes(track.stationAt[station]),
       side = (isIsland ? 2.7 : place.y < 0 ? 5.3 : 5.85) * direction;
-    return { ...place, x: place.x + place.dirZ * side, z: place.z - place.dirX * side, y: place.y + 1.4 };
+    // the side of the platform that has no track, or the one farther from its own track
+    const open = Math.sign(side) * (isIsland ? -1 : 1);
+    return {
+      ...place,
+      x: place.x + place.dirZ * side,
+      z: place.z - place.dirX * side,
+      y: place.y + 1.4,
+      open: [place.dirZ * open, -place.dirX * open],
+    };
   };
   const alongIt = (platform, metres, up = 0) => ({
     x: platform.x + platform.dirX * metres,
@@ -36,20 +46,38 @@ export function makeCrossing({ network, planner, tracks, platformAt }) {
     }
     return null;
   };
-  // Along the lower platform to the stairs, and up to where the other platform crosses above it. lookFrom: where the camera is, in radians.
-  // The stairs come from that side
-  const pathOverFloors = (from, to, lookFrom) => {
-    const [low, high] = from.y < to.y ? [from, to] : [to, from],
+  const clearOfWall = (platform) => {
+    // above the ground the platform has a wall that would hide the arrows
+    const metres = platform.y > 0 ? -0.8 : 0;
+    return { ...platform, x: platform.x + platform.open[0] * metres, z: platform.z + platform.open[1] * metres };
+  };
+  // Along the lower platform to the stairs, and up to where the other platform crosses above it.
+  // The stairs come from the side of the upper platform that has no track, so nobody crosses one
+  const pathOverFloors = (start, end) => {
+    const [from, to] = [start, end].map(clearOfWall),
+      [low, high] = from.y < to.y ? [from, to] : [to, from],
       turn = low.dirX * high.dirZ - low.dirZ * high.dirX || 1,
       meet = ((high.x - low.x) * high.dirZ - (high.z - low.z) * high.dirX) / turn,
-      side = Math.sign(low.dirX * Math.sin(lookFrom) + low.dirZ * Math.cos(lookFrom)) || 1,
-      foot = meet + side * (high.y - low.y) * STAIR_LENGTH,
+      side = Math.sign(low.dirX * high.open[0] + low.dirZ * high.open[1]) || 1,
+      // the stairs end at the edge of the platform, which is not always at a right angle to them
+      edge = meet + (side * TO_EDGE) / Math.max(0.5, Math.abs(turn)),
+      foot = edge + side * (high.y - low.y) * STAIR_LENGTH,
       top = { ...alongIt(low, meet), y: high.y },
       upperEnd = Math.sign(projectOn(high, low)) || 1,
       onUpper = (metres) => alongIt({ ...high, ...top }, metres * upperEnd),
-      path = [alongIt(low, foot + side * WALK), alongIt(low, foot), top, onUpper(WALK * 1.3)];
+      path = [
+        alongIt(low, foot + side * WALK),
+        alongIt(low, foot),
+        { ...alongIt(low, edge), y: high.y },
+        top,
+        onUpper(WALK * 1.3),
+      ],
+      stairs = [path[1], path[2]];
     return {
       path: from == low ? path : path.reverse(),
+      stairs,
+      // seen from the open sides of both platforms, no train stands in front of the way
+      lookFrom: Math.atan2(high.open[0] + low.open[0] * TURN, high.open[1] + low.open[1] * TURN),
       besideStairs: { x: high.dirX * upperEnd * -5, z: high.dirZ * upperEnd * -5 }, // clear of the arrows
       floors: { low: alongIt(low, meet - side * 32), high: onUpper(-28) },
     };
@@ -81,9 +109,9 @@ export function makeCrossing({ network, planner, tracks, platformAt }) {
       isUnderground = Math.max(start.y, end.y) < 0,
       isParallel = Math.abs(start.dirX * end.dirX + start.dirZ * end.dirZ) > 0.7,
       onOneFloor = pathBetween(start, end, change.samePlatform),
-      direction = directionToFace(station, from.platform, onOneFloor || [start, end]) + (isParallel ? 0.42 : 0.72),
-      overFloors = onOneFloor ? null : pathOverFloors(start, end, direction),
+      overFloors = onOneFloor ? null : pathOverFloors(start, end),
       path = onOneFloor || overFloors.path,
+      direction = overFloors?.lookFrom ?? directionToFace(station, from.platform, path) + (isParallel ? 0.42 : 0.72),
       middleOf = (places) =>
         ['x', 'y', 'z'].map((axis) => {
           const values = places.map((place) => place[axis]);
@@ -91,14 +119,15 @@ export function makeCrossing({ network, planner, tracks, platformAt }) {
         }),
       [x, y, z] = middleOf(path);
     const sign = (place) => ({ ...place, y: place.y + 1.5 }),
-      onMap = (place) => [place.x, place.z, place.y];
+      onMap = (place) => [place.x, place.z, place.y],
+      [foot, top] = overFloors?.stairs ?? [];
     const stairs = overFloors && {
-      ends: [path[1], path[2]].map((place) => onMap({ ...place, y: place.y - 0.35 })),
+      ends: [foot, top].map((place) => onMap({ ...place, y: place.y - 0.35 })),
       isUp: end.y > start.y,
       middle: {
-        x: (path[1].x + path[2].x) / 2 + overFloors.besideStairs.x,
-        y: (path[1].y + path[2].y) / 2,
-        z: (path[1].z + path[2].z) / 2 + overFloors.besideStairs.z,
+        x: (foot.x + top.x) / 2 + overFloors.besideStairs.x,
+        y: (foot.y + top.y) / 2,
+        z: (foot.z + top.z) / 2 + overFloors.besideStairs.z,
       },
       // a place for the name of each floor: where you come from, and where you go
       from: sign(overFloors.floors[end.y > start.y ? 'low' : 'high']),

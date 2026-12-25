@@ -230,7 +230,7 @@ export const lookChange = (previous, next, ms) => {
   scene.showExit(null);
   scene.showOnly([]);
   const { stairs } = crossing;
-  scene.setWalks([{ mode: 'cross', points: crossing.path }], stairs?.ends);
+  scene.setWalks([{ mode: 'cross', points: crossing.path, isHideable: Boolean(stairs) }], stairs?.ends);
   scene.setTags([
     { ...crossing.from, className: 'chosen', html: `${t('Get off')}<b>${esc(from.platform)}</b>` },
     { ...crossing.to, className: 'chosen', html: `${t('Board')}<b>${esc(to.platform)}</b>` },
