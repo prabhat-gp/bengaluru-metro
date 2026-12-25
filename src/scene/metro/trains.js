@@ -235,6 +235,7 @@ export function makeTrains(world) {
       i,
       next: stationOf(i),
       at: time >= end ? stationOf(stops.length - 1) : isAtFirst || isStanding ? stationOf(last) : null,
+      since: i ? elapsed - departures[last] : 0, // seconds since it left a station
       eta: Math.max(0, (i ? arrivals[i] : -READY) - elapsed),
       isUnderground: pointAt(tracks[line], positionOn(run, time), {}).y < -3,
       hasEnded: Boolean(after) && time >= after.at, // the doors have closed, and it rolls to the turning track

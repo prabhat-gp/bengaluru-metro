@@ -11,6 +11,8 @@ export default {
     '{n} trains': '{n} ರೈಲುಗಳು',
     'no trains': 'ರೈಲುಗಳಿಲ್ಲ',
     Language: 'ಭಾಷೆ',
+    Skip: 'ಬಿಟ್ಟುಬಿಡಿ',
+    'Every line. Every train.': 'ಪ್ರತಿ ಮಾರ್ಗ. ಪ್ರತಿ ರೈಲು.',
     'Bengaluru metro in 3D': 'ಬೆಂಗಳೂರು ಮೆಟ್ರೊ 3D ಯಲ್ಲಿ',
     'Your train': 'ನಿಮ್ಮ ರೈಲು',
     Sections: 'ವಿಭಾಗಗಳು',
@@ -33,6 +35,9 @@ export default {
     'A closed exit would not be known here.': 'ಮುಚ್ಚಿರುವ ನಿರ್ಗಮನದ ಮಾಹಿತಿ ಇಲ್ಲಿ ಇರುವುದಿಲ್ಲ.',
     'Your location stays on your device': 'ನಿಮ್ಮ ಸ್ಥಳದ ಮಾಹಿತಿ ನಿಮ್ಮ ಸಾಧನದಲ್ಲೇ ಇರುತ್ತದೆ',
     'It is only passed on if you open your way in Google Maps.': 'ನಿಮ್ಮ ದಾರಿಯನ್ನು Google Maps ನಲ್ಲಿ ತೆರೆದರೆ ಮಾತ್ರ ಅದು ಹೊರಗೆ ಹೋಗುತ್ತದೆ.',
+    'Visits are counted': 'ಎಷ್ಟು ಜನ ಬರುತ್ತಾರೆ ಎಂದು ಎಣಿಸಲಾಗುತ್ತದೆ',
+    'Microsoft Clarity counts visits and taps, with a cookie. It can see which trip is open, but not what you type or where you are on the map.':
+      'Microsoft Clarity ಒಂದು ಕುಕಿ ಮೂಲಕ ಭೇಟಿಗಳನ್ನು ಮತ್ತು ಟ್ಯಾಪ್‌ಗಳನ್ನು ಎಣಿಸುತ್ತದೆ. ತೆರೆದಿರುವ ಪ್ರಯಾಣ ಅದಕ್ಕೆ ಕಾಣುತ್ತದೆ, ಆದರೆ ನೀವು ಟೈಪ್ ಮಾಡುವುದು ಅಥವಾ ನಕ್ಷೆಯಲ್ಲಿ ನೀವು ಇರುವ ಸ್ಥಳ ಕಾಣುವುದಿಲ್ಲ.',
     'Works without internet after the first visit': 'ಮೊದಲ ಬಾರಿ ತೆರೆದ ನಂತರ ಇಂಟರ್ನೆಟ್ ಇಲ್ಲದೆಯೂ ಕೆಲಸ ಮಾಡುತ್ತದೆ',
     'The best exit is the one with the shortest walk on the map, unless a sign names your place.':
       'ನಕ್ಷೆಯಲ್ಲಿ ಅತಿ ಕಡಿಮೆ ನಡಿಗೆ ಇರುವ ನಿರ್ಗಮನವೇ ಉತ್ತಮ. ಫಲಕದಲ್ಲಿ ನಿಮ್ಮ ಸ್ಥಳದ ಹೆಸರಿದ್ದರೆ ಆ ನಿರ್ಗಮನವೇ ಉತ್ತಮ.',

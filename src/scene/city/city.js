@@ -145,5 +145,5 @@ export function makeCity(world) {
     drawTraffic(dt);
   };
   const { blocked, sight } = makeSight((i, j) => squares.get(`${i},${j}`)?.buildings);
-  return { draw, blocked, sight, loadAround: loader.loadAround, isLoading: loader.isLoading };
+  return { draw, blocked, sight, loadAround: loader.loadAround, build: loader.build, isLoading: loader.isLoading };
 }

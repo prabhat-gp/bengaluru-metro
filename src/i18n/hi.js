@@ -11,6 +11,8 @@ export default {
     '{n} trains': '{n} ट्रेनें',
     'no trains': 'कोई ट्रेन नहीं',
     Language: 'भाषा',
+    Skip: 'छोड़ें',
+    'Every line. Every train.': 'हर लाइन। हर ट्रेन।',
     'Bengaluru metro in 3D': 'बेंगलुरु मेट्रो 3D में',
     'Your train': 'आपकी ट्रेन',
     Sections: 'अनुभाग',
@@ -33,6 +35,9 @@ export default {
     'A closed exit would not be known here.': 'बंद निकास की जानकारी यहाँ नहीं होगी।',
     'Your location stays on your device': 'आपकी जगह आपके डिवाइस पर ही रहती है',
     'It is only passed on if you open your way in Google Maps.': 'वह तभी बाहर जाती है जब आप अपना रास्ता Google Maps में खोलते हैं।',
+    'Visits are counted': 'यह गिना जाता है कि कितने लोग आते हैं',
+    'Microsoft Clarity counts visits and taps, with a cookie. It can see which trip is open, but not what you type or where you are on the map.':
+      'Microsoft Clarity एक कुकी से विज़िट और टैप गिनता है। उसे खुली हुई यात्रा दिखती है, पर आप क्या टाइप करते हैं या नक्शे पर कहाँ हैं, यह नहीं।',
     'Works without internet after the first visit': 'पहली बार खोलने के बाद बिना इंटरनेट भी चलता है',
     'The best exit is the one with the shortest walk on the map, unless a sign names your place.':
       'सबसे अच्छा निकास वह है जहाँ से नक्शे पर सबसे कम चलना पड़े, या जिसके बोर्ड पर आपकी जगह का नाम हो।',

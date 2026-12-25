@@ -33,6 +33,10 @@ Then open http://127.0.0.1:5180.
 | `npm run format`  | Formats all files                                                                                                    |
 | `npm run check`   | Formatting, lint, tests and build: run it before you commit                                                          |
 
+## Deploy
+
+A merge to `main` puts the site on https://bangalore-metro.pages.dev: `.github/workflows/deploy.yml` runs the checks, builds the site and uploads it. A failed check stops it, and the site stays as it was. The repository needs two secrets, `CLOUDFLARE_API_TOKEN` (permission: Cloudflare Pages, Edit) and `CLOUDFLARE_ACCOUNT_ID`.
+
 ## Structure
 
 ```
@@ -63,6 +67,7 @@ tools/           makes the files in public/data
 
 - Trains follow the timetable, which is valid until 5 December 2027. BMRCL has no public live feed, so delays are not shown.
 - Times on the road are averages for the hour. The location of a person stays on the device.
+- Microsoft Clarity counts visits, only on the live address (`src/ui/visits.js`). All words on the page are masked.
 - The 3D view measures itself and lowers its detail on slow devices. Without WebGL 2 the flat map stays, and everything else works.
 - [tools/README.md](tools/README.md) says how to put in a new timetable or a line that opens.
 

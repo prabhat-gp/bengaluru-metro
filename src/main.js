@@ -6,20 +6,21 @@ import { loadFirst, loadNames, loadScene, loadLater, dataUrl } from './core/data
 import { makePlanner } from './core/planner.js';
 import { planner, scene, state, setData, setScene } from './state.js';
 import { t, lang, LANGS, setLang, addNames, addStations } from './i18n/index.js';
-import { $, reducedMotion, remember } from './ui/base.js';
+import { $, reducedMotion, remember, pause } from './ui/base.js';
 import { startApp } from './app.js';
 import { showToast, showView } from './ui/view.js';
 import { openFutureLine, openStation, openTrain } from './ui/navigation.js';
-import { followAnyTrain, tick } from './ui/live.js';
+import { followAnyTrain, startAtTrain, tick } from './ui/live.js';
 import { applyLanguage, nameMapLabels } from './ui/language.js';
 import { layout, raise, isCovered } from './ui/sheet.js';
 import { showTimePopup, syncClock } from './ui/when.js';
 import { showMe } from './ui/locate.js';
 import { findTrip } from './ui/trip.js';
+import { countVisits } from './ui/visits.js';
+import { endIntro, isIntroOn, openSky, playIntro, prepareCity } from './ui/intro.js';
 import { flatMap, drawFlatMap, drawFlatRoute } from './ui/flat-map.js';
 
 const lateData = {}; // the paths on the map: the planner works without them
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const preferredLanguage = () => {
   const wishes = [new URLSearchParams(location.search).get('lang'), remember('lang'), ...(navigator.languages || [])],
@@ -63,6 +64,7 @@ setData(net, makePlanner(net, buses, lateData));
 addStations(planner.stations);
 await languageReady;
 applyLanguage();
+const introReady = playIntro();
 startApp();
 setTimeout(() => $('credits').classList.add('folded'), 5000); // OpenStreetMap allows this after five seconds. The i button has the rest
 
@@ -126,13 +128,18 @@ const showCity = () => {
   for (const id of ['zoom-buttons', 'compass', 'locate']) $(id).hidden = false;
   setTimeout(() => ($('flat-map').style.display = 'none'), 1000);
 };
-const flyIntoCity = async (city) => {
+const flyIntoCity = async (city, swingOut) => {
   if (state.view != 'home') {
+    city.title.letGo();
     showView(state.view, true);
     return city.warm();
   }
   city.releaseOnDrag = true;
   city.slowTurn = !reducedMotion;
+  if (swingOut) {
+    swingOut(await openSky());
+    return city.warm();
+  }
   layout();
   const { touched } = city,
     wait = (ms) => pause(reducedMotion ? 0 : ms);
@@ -145,6 +152,7 @@ async function startCity() {
   const [{ makeScene }, data, names] = await Promise.all([import('./scene/index.js'), loadScene(), namesReady.catch(() => [])]),
     fonts = loadMapFonts();
   await Promise.race([fonts, pause(1500)]);
+  await introReady; // building the city holds the page up
   const city = makeScene($('view'), $('labels'), { net, ...data, names }, planner, dataUrl);
   await Promise.race([new Promise((resolve) => (city.on.land = resolve)), pause(6000)]);
   setScene(city);
@@ -156,16 +164,19 @@ async function startCity() {
   city.snapLight();
   await nameMapLabels();
   fonts.then(() => city.renameLabels()); // label widths change with the fonts
+  const swingOut = isIntroOn() && state.view == 'home' && (await startAtTrain());
+  if (isIntroOn()) prepareCity();
   await city.ready();
   city.start();
   keepCompass(city);
   showCity();
   if (state.position) showMe();
   tick();
-  flyIntoCity(city);
+  flyIntoCity(city, swingOut);
 }
 const stayFlat = (error) => {
   console.warn('3D view not started:', error.message);
+  endIntro();
   scene?.stop();
   setScene(null);
   state.city = 'off';
@@ -188,4 +199,5 @@ const keepOffline = async () => {
   const { active } = await navigator.serviceWorker.ready;
   active.postMessage(performance.getEntriesByType('resource').map((entry) => entry.name));
 };
+setTimeout(countVisits, 3000); // after the first rush
 if (import.meta.env.PROD && navigator.serviceWorker) setTimeout(() => keepOffline().catch(() => {}), 9000);
