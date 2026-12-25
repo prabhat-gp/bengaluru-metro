@@ -11,6 +11,8 @@ export default {
     '{n} trains': '{n} ರೈಲುಗಳು',
     'no trains': 'ರೈಲುಗಳಿಲ್ಲ',
     Language: 'ಭಾಷೆ',
+    Skip: 'ಬಿಟ್ಟುಬಿಡಿ',
+    'Every line. Every train.': 'ಪ್ರತಿ ಮಾರ್ಗ. ಪ್ರತಿ ರೈಲು.',
     'Bengaluru metro in 3D': 'ಬೆಂಗಳೂರು ಮೆಟ್ರೊ 3D ಯಲ್ಲಿ',
     'Your train': 'ನಿಮ್ಮ ರೈಲು',
     Sections: 'ವಿಭಾಗಗಳು',

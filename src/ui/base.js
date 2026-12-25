@@ -53,3 +53,4 @@ export const remember = (key, value) => {
   } catch {}
   return null;
 };
+export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

@@ -11,6 +11,8 @@ export default {
     '{n} trains': '{n} ट्रेनें',
     'no trains': 'कोई ट्रेन नहीं',
     Language: 'भाषा',
+    Skip: 'छोड़ें',
+    'Every line. Every train.': 'हर लाइन। हर ट्रेन।',
     'Bengaluru metro in 3D': 'बेंगलुरु मेट्रो 3D में',
     'Your train': 'आपकी ट्रेन',
     Sections: 'अनुभाग',

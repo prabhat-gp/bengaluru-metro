@@ -16,6 +16,7 @@ import { makeStopView } from './camera/stop-view.js';
 import { makeCamera, newRig } from './camera/camera.js';
 import { makeOverlay } from './overlay/overlay.js';
 import { makeChangeStairs } from './overlay/change-stairs.js';
+import { makeTitle } from './overlay/title.js';
 import { makeLabels } from './overlay/labels.js';
 import { makePicking } from './overlay/picking.js';
 import { listenToGestures } from './camera/gestures.js';
@@ -86,7 +87,8 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
   makeCamera(world);
   const overlay = makeOverlay(world),
     setStairs = makeChangeStairs(world),
-    labels = makeLabels(world, labelBox);
+    labels = makeLabels(world, labelBox),
+    title = makeTitle(world);
   world.pickAt = makePicking(world, labels);
   listenToGestures(world);
   const crossing = makeCrossing(world),
@@ -135,6 +137,7 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     trains.draw(isBelow);
     people.update();
     overlay.draw(dt);
+    title.draw(dt);
     labelBox.classList.toggle('focused', shown.isFocused && !isBelow);
     labelBox.classList.toggle('night', uniforms.uNight.value > 0.45 || (isBelow && !rig.cutaway));
     labels.draw(now, isBelow);
@@ -256,12 +259,15 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
       shown.futureYear = year;
     },
 
+    title,
     crossing,
     trainInfo: trains.describe,
     bridgeHeight: stations.bridgeHeight,
     platformsOf: (station) => world.platforms[station],
     isUnderground: (station) => world.platforms[station][0].y < 0,
     loadCityAround: city.loadAround,
+    /** Before start(): the houses that have arrived, as many as fit into a moment. Later this goes by itself */
+    buildCity: () => city.build(true),
 
     setTime(day, t) {
       Object.assign(clock, { live: false, day, t });
