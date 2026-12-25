@@ -36,6 +36,13 @@ export const aboutHtml = () =>
   fact('out', t('Exits come from maps and station signs'), t('A closed exit would not be known here.')) +
   fact('me', t('Your location stays on your device'), t('It is only passed on if you open your way in Google Maps.')) +
   fact(
+    'web',
+    t('Visits are counted'),
+    t(
+      'Microsoft Clarity counts visits and taps, with a cookie. It can see which trip is open, but not what you type or where you are on the map.',
+    ),
+  ) +
+  fact(
     'all',
     t('Works without internet after the first visit'),
     t('For a bigger map on a phone, open the Share menu of the browser and choose “Add to Home Screen”.'),

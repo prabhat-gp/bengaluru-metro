@@ -67,6 +67,7 @@ tools/           makes the files in public/data
 
 - Trains follow the timetable, which is valid until 5 December 2027. BMRCL has no public live feed, so delays are not shown.
 - Times on the road are averages for the hour. The location of a person stays on the device.
+- Microsoft Clarity counts visits, only on the live address (`src/ui/visits.js`). All words on the page are masked.
 - The 3D view measures itself and lowers its detail on slow devices. Without WebGL 2 the flat map stays, and everything else works.
 - [tools/README.md](tools/README.md) says how to put in a new timetable or a line that opens.
 
