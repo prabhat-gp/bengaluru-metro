@@ -158,7 +158,7 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     if (isOnlyPrepared) return;
     warm.drawWaiting();
     renderer.info.reset();
-    if (!isBelow) shadows.draw();
+    if (!isBelow) shadows.draw(dt);
     renderer.clear();
     renderer.render(scene, camera);
     on.frame?.(now);
@@ -174,11 +174,11 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     on,
     district: world.district,
 
-    /** Before start(): makes the first picture ready without holding up the page */
-    async ready() {
+    /** Before start(): makes the first picture ready without holding up the page. until: see warm.js */
+    async ready(until) {
       world.resize();
       drawFrame(performance.now(), 0.03, true);
-      await warm.warmFirst();
+      await warm.warmFirst(until);
     },
     warm: warm.warmOthers,
     start: loop.start,

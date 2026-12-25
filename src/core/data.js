@@ -1,7 +1,7 @@
 export const dataUrl = (name) => `${import.meta.env.BASE_URL}data/${name}?v=${import.meta.env.VITE_DATA}`;
 
-const get = async (name, type) => {
-  const response = await fetch(dataUrl(name));
+const get = async (name, type, priority = 'auto') => {
+  const response = await fetch(dataUrl(name), { priority });
   if (!response.ok) throw new Error(`${name}: ${response.status}`);
   return type == 'json' ? response.json() : new Uint8Array(await response.arrayBuffer());
 };
@@ -13,10 +13,10 @@ export async function loadFirst() {
 
 export async function loadScene() {
   const [base, map, roads, far, train] = await Promise.all([
-    get('base.json', 'json'),
-    ...['map', 'roads', 'far', 'train'].map((name) => get(`${name}.bin`)),
+    get('base.json', 'json', 'low'),
+    ...['map', 'roads', 'far', 'train'].map((name) => get(`${name}.bin`, 'binary', 'low')),
   ]);
-  return { base, map, roads, far, train, landUrl: dataUrl('land.webp') };
+  return { base, map, roads, far, train };
 }
 
 export const loadNames = () => get('names.json', 'json');

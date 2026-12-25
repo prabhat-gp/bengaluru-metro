@@ -106,7 +106,7 @@ export function makeLabels(world, labelBox) {
   const addPlace = (place) => {
     const [name, , , x, z, size, kind] = place,
       isNamedByStation = ({ name: other, x: sx, z: sz }) =>
-        onlyLetters(other) == onlyLetters(name) && Math.hypot(sx - x, sz - z) < 5000;
+        Math.hypot(sx - x, sz - z) < 5000 && onlyLetters(other) == onlyLetters(name);
     if (kind == 'area' && planner.stations.some(isNamedByStation)) return;
     addName({
       text: () => words.place(name),

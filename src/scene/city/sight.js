@@ -20,6 +20,8 @@ const buildingBox = ({ places, sizes }, n) => {
     sine: Math.sin(angle),
   };
 };
+// half of its longer side
+const halfOf = ({ sizes }, n) => (Math.max(sizes[n * 4], sizes[n * 4 + 1]) / 255) ** 2 * 80 + WALL;
 const treeBox = ({ places, looks }, n) => {
   const top = looks[n * 4 + 1] / 10,
     half = top * (TREE_WIDTHS[looks[n * 4]] ?? 1) * 0.42;
@@ -64,7 +66,8 @@ export function makeSight(squareAt) {
       for (let j = squareOf(middle.z - reach); j <= squareOf(middle.z + reach); j++) {
         const { buildings, trees } = squareAt(i, j) ?? {};
         for (let n = 0; n < (buildings?.count ?? 0); n++)
-          if (isNear(buildings.places[n * 2], buildings.places[n * 2 + 1], 25)) boxes.push(buildingBox(buildings, n));
+          if (isNear(buildings.places[n * 2], buildings.places[n * 2 + 1], halfOf(buildings, n)))
+            boxes.push(buildingBox(buildings, n));
         for (let n = 0; n < (trees?.count ?? 0); n++)
           if (isNear(trees.places[n * 2], trees.places[n * 2 + 1], 10)) boxes.push(treeBox(trees, n));
         boxes.push(...(solids.get(`${i},${j}`) ?? []).filter(isNearBox));
@@ -74,6 +77,7 @@ export function makeSight(squareAt) {
   };
 
   const isHidden = (point, camera, { x, z, bottom, top, halfWidth, halfDepth, cosine, sine }) => {
+    if (top <= point.y && top <= camera.y) return false;
     const [dx, dy, dz] = [camera.x - point.x, camera.y - point.y, camera.z - point.z],
       // the line of sight in the directions of the box, and where it enters and leaves its outline: 0 at the point, 1 at the camera
       startX = (point.x - x) * cosine + (point.z - z) * sine,

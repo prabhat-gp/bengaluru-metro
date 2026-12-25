@@ -123,6 +123,11 @@ export const followAnyTrain = (another) => {
   };
   fly();
 };
+/** The houses around the train that startAtTrain will show */
+export const loadFirstHouses = () => {
+  const position = trainToWatch()?.position;
+  if (position) scene.loadCityAround(position.x, position.z, 700);
+};
 /** Puts the view close to a train, at once. Gives the function that swings it out from there, in so many milliseconds */
 export const startAtTrain = async () => {
   const target = trainToWatch(),

@@ -1,11 +1,11 @@
-import * as THREE from 'three';
 import treesUrl from '../../pictures/trees.webp';
+import { loadPicture, startPicture } from './picture.js';
+
+const picture = startPicture(treesUrl, { isPremultiplied: true }); // so the edges of leaves do not turn bright
 
 /** Eight trees made in Blender, see tools/blender/trees.py */
 export const loadTrees = () => {
-  const texture = new THREE.TextureLoader().load(treesUrl);
-  texture.colorSpace = THREE.NoColorSpace;
+  const texture = loadPicture(picture);
   texture.anisotropy = 2;
-  texture.premultiplyAlpha = true; // so the edges of leaves do not turn bright
   return texture;
 };

@@ -5,8 +5,10 @@ import { ORDER } from './measures.js';
 import skyVertex from './shaders/sky.vert.glsl?raw';
 import skyFragment from './shaders/sky.frag.glsl?raw';
 import cloudsUrl from '../pictures/clouds.webp';
+import { loadPicture, startPicture } from './textures/picture.js';
 
-const RADIANS = Math.PI / 180,
+const cloudsPicture = startPicture(cloudsUrl),
+  RADIANS = Math.PI / 180,
   LATITUDE = 12.97 * RADIANS,
   FULL_DAY = 5; // row of SKIES
 
@@ -78,9 +80,8 @@ export function makeLight({ uniforms, makeMaterial, addMesh, camera, viewProject
   };
 
   const uInverseView = { value: new THREE.Matrix4() },
-    clouds = new THREE.TextureLoader().load(cloudsUrl);
+    clouds = loadPicture(cloudsPicture);
   clouds.wrapS = THREE.RepeatWrapping;
-  clouds.colorSpace = THREE.NoColorSpace;
   addMesh(
     new THREE.PlaneGeometry(2, 2),
     makeMaterial(skyVertex, skyFragment, { depthWrite: false }, { uInverseView, uClouds: { value: clouds } }),

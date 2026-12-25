@@ -243,7 +243,11 @@ export function makeCamera(world) {
       cutTo(shot);
       Object.assign(filmed, { turn: shot.turn });
     }
-    Object.assign(filmed, { left: shot ? shot.seconds : TRY_AGAIN, look: null, next: null });
+    Object.assign(filmed, {
+      left: shot ? shot.seconds - (performance.now() - shot.begun) / 1000 : TRY_AGAIN,
+      look: null,
+      next: null,
+    });
   };
 
   const sideOf = ({ run }, time, along, direction) => laneOf(run, time, along) * direction * run.pattern.direction;

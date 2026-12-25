@@ -11,6 +11,7 @@ export const PIECE = 10, // lines are made of pieces of this length
 export const ORDER = {
   TRAINS: -40,
   TRAINS_OVER_VEIL: 45,
+  TITLE: 50,
   TRACKS: -30,
   RAILINGS: -16.5,
   BUILDINGS: -20,

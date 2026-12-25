@@ -86,13 +86,17 @@ export function makeShadows(world) {
     return pixel;
   };
 
-  let isSkipped = false;
-  const draw = () => {
+  let isSkipped = false,
+    share = 0; // they come in softly once all that throws one is ready, see warm.js
+  const isReady = () => [...casters.values()].every(({ visible }) => visible);
+  const draw = (dt) => {
+    if (share < 1 && (share || isReady())) share = Math.min(1, share + dt * 2);
     const radius = clamp(view.d * 1.5, NEAREST, FURTHEST),
       strength =
         clamp((2600 - view.d) / 900) *
         clamp((0.75 - uniforms.uNight.value) / 0.3) *
-        (world.quality.isSimple ? 0 : 1 - uniforms.uRain.value);
+        (world.quality.isSimple ? 0 : 1 - uniforms.uRain.value) *
+        share;
     uniforms.uShadowLook.value.x = strength;
     if (strength < 0.01) return;
     isSkipped = !isSkipped && world.quality.level > EVERY_FRAME;

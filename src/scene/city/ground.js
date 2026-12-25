@@ -3,6 +3,8 @@ import { clamp, smooth } from '../math.js';
 import { floats } from '../geometry.js';
 import { ORDER } from '../measures.js';
 import { readMainRoads, readMap } from './map-format.js';
+import { loadPicture, startPicture } from '../textures/picture.js';
+import { dataUrl } from '../../core/data.js';
 import flatVertex from '../shaders/flat.vert.glsl?raw';
 import earth from '../shaders/earth.glsl?raw';
 import landFragment from '../shaders/land.frag.glsl?raw';
@@ -13,7 +15,8 @@ import emptyFragment from '../shaders/empty.frag.glsl?raw';
 import lineVertex from '../shaders/map-line.vert.glsl?raw';
 import lineFragment from '../shaders/map-line.frag.glsl?raw';
 
-const LAND_AREA = [-36000, -42000, 80000], // what land.webp covers: west edge, north edge, size in metres
+const landPicture = startPicture(dataUrl('land.webp')),
+  LAND_AREA = [-36000, -42000, 80000], // what land.webp covers: west edge, north edge, size in metres
   MAP_FROM = 1700, // metres away: from here it turns into a map, over as many metres
   LINES_FROM = 500; // metres of height
 // the kinds of shapes in map.bin: how green, how wooded, colour on the map
@@ -107,9 +110,8 @@ export function makeGround(world) {
     { uMap, uNight } = uniforms;
 
   const onLand = () => on.land?.(),
-    land = new THREE.TextureLoader().load(data.landUrl, onLand, undefined, onLand);
+    land = loadPicture(landPicture, onLand);
   land.anisotropy = isSmall ? 2 : 4;
-  land.colorSpace = THREE.NoColorSpace;
   const density = readDensity(data.base.density),
     ofLand = { ...density, uLand: { value: land }, uLandArea: { value: new THREE.Vector3(...LAND_AREA) } };
   const flat = new THREE.PlaneGeometry(700000, 700000).rotateX(-Math.PI / 2); // so large that no screen, however tall, sees its edge

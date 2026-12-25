@@ -31,16 +31,27 @@ const inEqualSteps = (points, step) => {
   return [...result, [...points.at(-1)]];
 };
 // each value moves towards its neighbours, the two ends stay
-const relax = (values, rounds, mix) => {
-  let result = values;
+const relax = (values, rounds) => {
+  const result = Float64Array.from(values);
   for (let round = 0; round < rounds; round++) {
-    const before = result;
-    result = before.map((value, i) => (i && i < before.length - 1 ? mix(before[i - 1], value, before[i + 1]) : value));
+    let before = result[0];
+    for (let i = 1; i < result.length - 1; i++) {
+      const value = result[i];
+      result[i] = (before + value * 2 + result[i + 1]) / 4;
+      before = value;
+    }
   }
-  return result;
+  return [...result];
 };
-const mixPoints = (a, b, c) => [(a[0] + b[0] * 2 + c[0]) / 4, (a[1] + b[1] * 2 + c[1]) / 4];
-const mixHeights = (a, b, c) => (a + b * 2 + c) / 4;
+const relaxPoints = (points, rounds) => {
+  const [x, z] = [0, 1].map((k) =>
+    relax(
+      points.map((point) => point[k]),
+      rounds,
+    ),
+  );
+  return points.map((_, i) => [x[i], z[i]]);
+};
 
 const nearestIndex = (points, { x, z }) => {
   let nearest = 0,
@@ -84,7 +95,7 @@ export function makeTrackShapes(world) {
 
   const makeTrack = (line) => {
     const { path, tail, ug: undergroundParts, st: stations, c } = network.lines[line];
-    let points = relax(inEqualSteps(toPairs(path), PIECE), 10, mixPoints);
+    let points = relaxPoints(inEqualSteps(toPairs(path), PIECE), 10);
     const isUnder = points.map((_, i) => undergroundParts.some(([a, b]) => i / points.length > a && i / points.length < b));
     // behind the last stations the tracks go on: there the trains turn around
     const tailFrom = (end, more) => inEqualSteps([points.at(end), ...toPairs(more)], PIECE).slice(1, -1),
@@ -112,7 +123,7 @@ export function makeTrackShapes(world) {
       line,
       points,
       lengths,
-      heights: relax(lengths.map(heightAt), 220, mixHeights),
+      heights: relax(lengths.map(heightAt), 220),
       stationAt,
       ends: [Math.min(...pieces), Math.max(...pieces)],
       length: lengths.at(-1),
@@ -165,7 +176,7 @@ export function makeTrackShapes(world) {
    * and whether another line has a dot there already
    */
   const makePlannedTrack = ({ path, st: stations }, index) => {
-    const way = relax(inEqualSteps(toPairs(path), PIECE), 10, mixPoints),
+    const way = relaxPoints(inEqualSteps(toPairs(path), PIECE), 10),
       pieces = stations.map(([, x, z]) => nearestIndex(way, { x, z })),
       stationsOf = (lines) => lines.flatMap((line) => line.st.map(([, x, z]) => ({ x, z }))),
       earlier = stationsOf(network.fut.slice(0, index)),

@@ -45,10 +45,22 @@ const offline = () => ({
   },
 });
 
+/** The first data starts to load together with the script. The addresses are those of core/data.js */
+const early = () => ({
+  name: 'early',
+  apply: 'build',
+  transformIndexHtml: () =>
+    ['net.json', 'buses.json'].map((name) => ({
+      tag: 'link',
+      attrs: { rel: 'preload', as: 'fetch', href: `./data/${name}?v=${dataVersion}`, crossorigin: true },
+      injectTo: 'head',
+    })),
+});
+
 export default defineConfig({
   base: './',
   server: { host: '127.0.0.1', port: PORT, strictPort: true },
   preview: { host: '127.0.0.1', port: PORT + 1, strictPort: true },
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 900 },
-  plugins: [offline()],
+  plugins: [early(), offline()],
 });

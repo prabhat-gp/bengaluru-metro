@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { clamp, smooth } from '../math.js';
+import { ORDER } from '../measures.js';
 import vertex from '../shaders/title.vert.glsl?raw';
 import fragment from '../shaders/title.frag.glsl?raw';
 
 const AWAY = 260, // metres: behind the houses nearby
   STAYS = 0.9, // seconds
-  FADES = 0.35,
-  ORDER = 50;
+  FADES = 0.35;
 
 /** The title of the intro, standing in the city: houses and trains pass in front of it */
 export function makeTitle({ scene, camera, screen, makeMaterial, addMesh }) {
@@ -59,7 +59,7 @@ export function makeTitle({ scene, camera, screen, makeMaterial, addMesh }) {
         },
         { uPicture: { value: texture }, uShare: { value: 1 } },
       );
-      title = { mesh: addMesh(new THREE.PlaneGeometry(1, 1), material, ORDER), rect, age: null };
+      title = { mesh: addMesh(new THREE.PlaneGeometry(1, 1), material, ORDER.TITLE), rect, age: null };
     },
     /** From now on it stays where it is in the city, and goes after a moment */
     letGo() {

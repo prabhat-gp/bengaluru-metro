@@ -10,7 +10,7 @@ import { $, reducedMotion, remember, pause } from './ui/base.js';
 import { startApp } from './app.js';
 import { showToast, showView } from './ui/view.js';
 import { openFutureLine, openStation, openTrain } from './ui/navigation.js';
-import { followAnyTrain, startAtTrain, tick } from './ui/live.js';
+import { followAnyTrain, loadFirstHouses, startAtTrain, tick } from './ui/live.js';
 import { applyLanguage, nameMapLabels } from './ui/language.js';
 import { layout, raise, isCovered } from './ui/sheet.js';
 import { showTimePopup, syncClock } from './ui/when.js';
@@ -20,6 +20,7 @@ import { countVisits } from './ui/visits.js';
 import { endIntro, isIntroOn, openSky, playIntro, prepareCity } from './ui/intro.js';
 import { flatMap, drawFlatMap, drawFlatRoute } from './ui/flat-map.js';
 
+const SOON = 2100; // milliseconds since the page was opened: until then the city may wait for its details
 const lateData = {}; // the paths on the map: the planner works without them
 
 const preferredLanguage = () => {
@@ -58,13 +59,18 @@ const loadData = async () => {
     }
 };
 
+// at once, not when the city is started: this takes longest. If it fails, startCity tries again
+const loadCity = () => Promise.all([import('./scene/index.js'), loadScene()]),
+  cityFiles = loadCity();
+cityFiles.catch(() => {});
+
 const languageReady = setLang(preferredLanguage()).catch(() => {});
 const { net, buses } = await loadData();
 setData(net, makePlanner(net, buses, lateData));
 addStations(planner.stations);
 await languageReady;
 applyLanguage();
-const introReady = playIntro();
+const introReady = playIntro().catch(endIntro); // the city does without it
 startApp();
 setTimeout(() => $('credits').classList.add('folded'), 5000); // OpenStreetMap allows this after five seconds. The i button has the rest
 
@@ -137,8 +143,9 @@ const flyIntoCity = async (city, swingOut) => {
   city.releaseOnDrag = true;
   city.isFilming = !reducedMotion;
   if (swingOut) {
+    const isWarm = city.warm(); // its details come in while the title is still there
     swingOut(await openSky());
-    return city.warm();
+    return isWarm;
   }
   layout();
   const { touched } = city,
@@ -149,13 +156,14 @@ const flyIntoCity = async (city, swingOut) => {
 
 async function startCity() {
   checkWebGl();
-  const [{ makeScene }, data, names] = await Promise.all([import('./scene/index.js'), loadScene(), namesReady.catch(() => [])]),
+  const [[{ makeScene }, data], names] = await Promise.all([cityFiles.catch(loadCity), namesReady.catch(() => [])]),
     fonts = loadMapFonts();
   await Promise.race([fonts, pause(1500)]);
   await introReady; // building the city holds the page up
   const city = makeScene($('view'), $('labels'), { net, ...data, names }, planner, dataUrl);
-  await Promise.race([new Promise((resolve) => (city.on.land = resolve)), pause(6000)]);
   setScene(city);
+  if (isIntroOn() && state.view == 'home') loadFirstHouses();
+  await Promise.race([new Promise((resolve) => (city.on.land = resolve)), pause(6000)]);
   city.on.avoid = isCovered;
   city.on.pick = onPick;
   layout();
@@ -166,7 +174,7 @@ async function startCity() {
   fonts.then(() => city.renameLabels()); // label widths change with the fonts
   const swingOut = isIntroOn() && state.view == 'home' && (await startAtTrain());
   if (isIntroOn()) prepareCity();
-  await city.ready();
+  await city.ready(SOON);
   city.start();
   keepCompass(city);
   showCity();

@@ -77,8 +77,8 @@ export function makeWatch(world, { timeOf, trackOf, headingAt, watched, leadOf }
       views.forEach((one, i) => {
         const place = cameraAt(moment, one);
         if (city.roomAt(place, boxes) < ROOM / 2) return;
-        const front = freeFront(place, moment, one, boxes);
-        sums[i] += (city.seenFrom(place, moment.points, boxes) * (0.45 + 0.55 * front)) / seconds.length;
+        const seen = city.seenFrom(place, moment.points, boxes);
+        if (seen) sums[i] += (seen * (0.45 + 0.55 * freeFront(place, moment, one, boxes))) / seconds.length;
       });
     }
     return sums;
@@ -141,7 +141,7 @@ export function makeWatch(world, { timeOf, trackOf, headingAt, watched, leadOf }
   };
   /**
    * Looks for the next shot of a train, a few tries at a time, so no picture waits for it. Call the function it gives again and again:
-   * it returns null while it is looking, then { a, p, d, turn, seconds }, or false when there is no good one.
+   * it returns null while it is looking, then { a, p, d, turn, seconds (counted from begun) }, or false when there is no good one.
    */
   const lookForShot = (train) => {
     const moments = Array.from({ length: SHOT / STEP + 1 }, (_, i) => momentOf(train, i * STEP)),
@@ -149,7 +149,7 @@ export function makeWatch(world, { timeOf, trackOf, headingAt, watched, leadOf }
       middle = { x: (first.x + last.x) / 2, z: (first.z + last.z) / 2 },
       boxes = city.boxesAround(middle, Math.hypot(last.x - first.x, last.z - first.z) / 2 + 130),
       list = candidates(train),
-      begun = clock.t;
+      begun = performance.now();
     let next = 0,
       longest = null;
     // at the end of a round, if it found one, or after the last round
@@ -161,9 +161,9 @@ export function makeWatch(world, { timeOf, trackOf, headingAt, watched, leadOf }
           seconds = lastsFor(shot, moments, boxes, front);
         if (seconds >= SHOT * 0.7) {
           turnOf++;
-          return { ...shot, seconds: seconds - (clock.t - begun) };
+          return { ...shot, seconds, begun };
         }
-        if (seconds >= SHORTEST && seconds > (longest?.seconds ?? 0)) longest = { ...shot, seconds };
+        if (seconds >= SHORTEST && seconds > (longest?.seconds ?? 0)) longest = { ...shot, seconds, begun };
       }
       if (!isOver()) return null;
       turnOf++;
