@@ -1,48 +1,55 @@
-/* Small helpers for the page. */
 export const $ = (id) => document.getElementById(id);
-export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-export const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-/* A phone held upright has the panel as a sheet at the bottom. Held sideways there is little height: the panel stands at the side, but small.
-   styles/phone.css has the same two conditions */
+export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)').matches;
+// styles/phone.css has the same two conditions
 const upright = matchMedia('(max-width: 500px), (max-width: 760px) and (min-height: 521px)'),
-  low = matchMedia('(min-width: 501px) and (max-height: 520px)');
-export const phone = () => upright.matches;
-export const sideways = () => low.matches;
-export const small = () => upright.matches || low.matches;
-// what the notch and the clock of the phone take when the app runs without a browser around it: 't' at the top, 'r' at the right
-export const inset = (side) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--in-' + side)) || 0;
+  flatScreen = matchMedia('(min-width: 501px) and (max-height: 520px)');
+export const isPhone = () => upright.matches;
+export const isSideways = () => flatScreen.matches;
+export const isSmall = () => upright.matches || flatScreen.matches;
+export const safeInset = (side) =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--inset-' + side)) || 0;
 
-/* Refreshes a panel in place. Buttons that stay must stay the same buttons, or a click that lands during a refresh is lost */
+// Buttons must stay the same elements, or a click that lands during a refresh is lost
 export function morph(to, html) {
-  const t = document.createElement('template');
-  t.innerHTML = html;
-  const sync = (a, b) => {
-    const A = [...a.childNodes],
-      B = [...b.childNodes];
-    B.forEach((n, i) => {
-      const o = A[i];
-      if (!o) return a.append(n);
-      if (o.nodeName != n.nodeName) return o.replaceWith(n);
-      if (o.nodeType == 3) {
-        if (o.data != n.data) o.data = n.data;
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const sync = (current, next) => {
+    const oldNodes = [...current.childNodes],
+      newNodes = [...next.childNodes];
+    newNodes.forEach((node, index) => {
+      const old = oldNodes[index];
+      if (!old) return current.append(node);
+      if (old.nodeName != node.nodeName) return old.replaceWith(node);
+      if (old.nodeType == 3) {
+        if (old.data != node.data) old.data = node.data;
         return;
       }
-      if (o.nodeType != 1) return;
-      for (const { name, value } of [...n.attributes]) if (o.getAttribute(name) != value) o.setAttribute(name, value);
-      for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
-      sync(o, n);
+      if (old.nodeType != 1) return;
+      for (const { name, value } of [...node.attributes]) if (old.getAttribute(name) != value) old.setAttribute(name, value);
+      for (const { name } of [...old.attributes]) if (!node.hasAttribute(name)) old.removeAttribute(name);
+      sync(old, node);
+      // a field changed by hand no longer follows its attribute
+      if (/^(INPUT|SELECT)$/.test(old.nodeName) && old != document.activeElement && old.value != node.value)
+        old.value = node.value;
     });
-    for (const o of A.slice(B.length)) o.remove();
+    for (const extra of oldNodes.slice(newNodes.length)) extra.remove();
   };
-  sync(to, t.content);
+  sync(to, template.content);
 }
 
-// keeps something small between visits; private windows may refuse
-export const keep = (k, v) => {
+/** Safari throws when the address changes too often */
+export const replaceAddress = (address) => {
   try {
-    if (v === undefined) return localStorage.getItem(k);
-    if (v === null) localStorage.removeItem(k);
-    else localStorage.setItem(k, v);
+    history.replaceState(null, '', address);
+  } catch {}
+};
+
+export const remember = (key, value) => {
+  try {
+    if (value === undefined) return localStorage.getItem(key);
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
   } catch {}
   return null;
 };

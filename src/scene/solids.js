@@ -1,80 +1,67 @@
-import * as T from 'three';
+import * as THREE from 'three';
+import { linearColour } from './geometry.js';
+import placedVertex from './shaders/placed.vert.glsl?raw';
+import solidFragment from './shaders/solid.frag.glsl?raw';
+import shadowFragment from './shaders/shadow.frag.glsl?raw';
 
-/* Building blocks for solid things: concrete, steel, stations, landmarks. A colour with red below 0 means "colour of the line". */
-export function makeSolids(K) {
-  const { N, COL, lin, f32, mat, add, paint, cam } = K,
-    LK = Object.keys(N.lines),
-    // the colour of line number aB.z, for any number of lines
-    lineCol = LK.map((k, i) => (i < LK.length - 1 ? `aB.z<${i}.5?` : '') + `vec3(${lin(COL[k]).toArray()})`).join(':');
-  const conc = [0.44, 0.43, 0.405],
-    pale = [0.6, 0.585, 0.55],
-    dark = [0.1, 0.098, 0.095],
-    steel = [0.52, 0.54, 0.57],
-    glassy = [0.03, 0.042, 0.05],
-    LC = [-1, 0, 0];
-  const merge = (parts) => {
-    const P = [],
-      Nn = [],
-      C = [];
-    for (const [g0, c, e = 0] of parts) {
-      const g = g0.index ? g0.toNonIndexed() : g0;
-      for (const v of g.attributes.position.array) P.push(v);
-      for (const v of g.attributes.normal.array) Nn.push(v);
-      for (let i = 0; i < g.attributes.position.count; i++) C.push(...c, e);
-    }
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', f32(P, 3));
-    g.setAttribute('normal', f32(Nn, 3));
-    g.setAttribute('aC', f32(C, 4));
-    return g;
-  };
-  const B3 = (w, h, d, x, y, z) => new T.BoxGeometry(w, h, d).translate(x, y, z);
-  const solidF = `varying vec3 w,nn,c0;varying float em;void main(){vec3 n=normalize(nn);if(!gl_FrontFacing)n=-n;vec3 v=normalize(w-uCam);float gl=step(c0.r+c0.g+c0.b,.16)*step(em,.5);vec3 b=c0*(.80+.34*nf(w.xz*.22+w.y*.3));b*=1.-.22*(1.-abs(n.y))*nf(vec2((w.x+w.z)*.9,w.y*.07));
-     vec3 c=lit(b,n,n.y<-.3?.55:.95,1.);vec3 r=reflect(v,n);c=mix(c,skyAt(vec3(r.x,abs(r.y),r.z)),gl*(.12+.6*pow(1.-max(dot(-v,n),0.),3.)));c+=c0*em*(.05+uNight*2.2)+vec3(1.,.80,.54)*uNight*(gl*.62+.20*c0);gl_FragColor=vec4(done(c,w),1.);}`;
-  // placed copies: x, height, z and direction for each, plus the colour of the line. Points far below stand on the ground
-  const placedV = `attribute vec4 aC;attribute vec4 aA;attribute vec4 aB;varying vec3 w,nn,c0;varying float em;void main(){vec3 p=position;float y=p.y<-40.?0.:p.y+aA.y;w=vec3(aA.x+p.x*aB.x-p.z*aB.y,y,aA.z+p.x*aB.y+p.z*aB.x);nn=vec3(normal.x*aB.x-normal.z*aB.y,normal.y,normal.x*aB.y+normal.z*aB.x);
-     vec3 lc=${lineCol};c0=aC.r<0.?mix(lc,vec3(.18),.34)*.7:aC.rgb;em=aC.a;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
-  const placedM = mat(placedV, solidF, { side: T.DoubleSide }),
-    fr = K.fr,
-    sph = K.sph;
-  // list items: [x, y, z, cos, sin, line number]; only the near ones are sent to the graphics chip
-  const placed = (geo, list, reach, order = 21, m0 = placedM) => {
-    const g = new T.InstancedBufferGeometry();
-    for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
-    if (geo.index) g.setIndex(geo.index);
-    const n = list.length,
-      A = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage),
-      D = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage);
-    g.setAttribute('aA', A);
-    g.setAttribute('aB', D);
-    const o = add(g, m0, order);
+const RADIUS = 80; // metres around a copy, to find out whether it is in sight
+
+/** Building blocks for solid things: concrete, steel, stations, landmarks */
+export function makeSolids(world) {
+  const { network, lineColours, makeMaterial, addMesh, groundPaint, camera, frustum, sphere } = world,
+    lineIds = Object.keys(network.lines),
+    uLineColours = { value: lineIds.map((line) => linearColour(lineColours[line])) };
+
+  /** A material for copies of a model (see placeCopies) */
+  const makePlacedMaterial = (defines, uniforms) =>
+    makeMaterial(
+      placedVertex,
+      solidFragment,
+      { side: THREE.DoubleSide, defines: { LINES: lineIds.length, ...defines } },
+      { uLineColours, ...uniforms },
+    );
+  const placedMaterial = makePlacedMaterial();
+  /**
+   * Copies of a model at places { x, y, z, dirX, dirZ, lineIndex, openSide }. Returns a function that sends those within reach and in
+   * sight to the graphics chip.
+   */
+  const placeCopies = (model, places, reach, material = placedMaterial) => {
+    const geometry = new THREE.InstancedBufferGeometry(),
+      fourEach = () =>
+        new THREE.InstancedBufferAttribute(new Float32Array(places.length * 4), 4).setUsage(THREE.DynamicDrawUsage),
+      [placed, directions] = [fourEach(), fourEach()];
+    for (const name in model.attributes) geometry.setAttribute(name, model.attributes[name]);
+    if (model.index) geometry.setIndex(model.index);
+    geometry.setAttribute('aPlace', placed);
+    geometry.setAttribute('aDirection', directions);
+    const mesh = addMesh(geometry, material, 21);
+    const isInSight = ({ x, y, z }) => {
+      if (Math.hypot(x - camera.position.x, z - camera.position.z) > reach) return false;
+      sphere.center.set(x, y, z);
+      sphere.radius = RADIUS;
+      return frustum.intersectsSphere(sphere);
+    };
     return () => {
-      let m = 0;
-      const { x, y, z } = cam.position;
-      if (y < reach)
-        for (const q of list) {
-          if (Math.hypot(q[0] - x, q[2] - z) > reach) continue;
-          sph.center.set(q[0], q[1], q[2]);
-          sph.radius = 80;
-          if (!fr.intersectsSphere(sph)) continue;
-          A.array.set([q[0], q[1], q[2], q[6] || 0], m * 4);
-          D.array.set([q[3], q[4], q[5], 0], m * 4);
-          m++;
-        }
-      g.instanceCount = m;
-      o.visible = m > 0;
-      A.needsUpdate = D.needsUpdate = true;
+      const near = camera.position.y < reach ? places.filter(isInSight) : [];
+      near.forEach(({ x, y, z, dirX, dirZ, lineIndex, openSide = 0 }, i) => {
+        placed.array.set([x, y, z, openSide], i * 4);
+        directions.array.set([dirX, dirZ, lineIndex, 0], i * 4);
+      });
+      geometry.instanceCount = near.length;
+      mesh.visible = near.length > 0;
+      placed.needsUpdate = directions.needsUpdate = true;
     };
   };
 
   // shadows on the ground, all in one tone even where they overlap
-  const shOpt = {
-    ...paint,
+  const shadowOptions = {
+    ...groundPaint,
     stencilWrite: true,
     stencilRef: 1,
-    stencilFunc: T.NotEqualStencilFunc,
-    stencilZPass: T.ReplaceStencilOp,
+    stencilFunc: THREE.NotEqualStencilFunc,
+    stencilZPass: THREE.ReplaceStencilOp,
   };
-  const shFrag = `varying vec3 w;void main(){float d=distance(w,uCam);gl_FragColor=vec4(tone(vec3(.004,.006,.012)),.66*(1.-smoothstep(2200.,5200.,d))*(1.-.85*uMap)*uSh);}`;
-  Object.assign(K, { LK, conc, pale, dark, steel, glassy, LC, merge, B3, solidF, placedV, placedM, placed, shOpt, shFrag });
+  const makeShadowMaterial = (vertexShader, uniforms, defines = {}) =>
+    makeMaterial(vertexShader, shadowFragment, { ...shadowOptions, defines }, uniforms);
+  Object.assign(world, { lineIds, makePlacedMaterial, placeCopies, makeShadowMaterial });
 }

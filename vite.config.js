@@ -1,55 +1,54 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig } from 'vite';
 
-/* The data files keep their names, so their version goes behind the name (net.json?v=1a2b3c4d): browsers may keep a file for good
-   and still get the new one after an update. */
-const DATA = 'public/data';
-const list = (dir) =>
-  readdirSync(dir, { withFileTypes: true })
-    .flatMap((e) => (e.isDirectory() ? list(join(dir, e.name)) : e.name.startsWith('.') ? [] : [join(dir, e.name)]))
-    .sort();
-const short = (parts) =>
-  parts
-    .reduce((h, p) => h.update(p), createHash('sha256'))
-    .digest('hex')
-    .slice(0, 8);
-const version = short(list(DATA).flatMap((f) => [f, readFileSync(f)]));
-process.env.VITE_DATA = version;
+const DATA = 'public/data',
+  PORT = 5180;
 
-/* Writes sw.js: the list of everything that is needed to open the app without network. The city itself is kept as somebody sees it. */
-const FONTS = /anek-(latin-latin|kannada-kannada)-wght/; // the one for Hindi is large: kept once somebody uses it
+const shortHash = (parts) => {
+  const hash = createHash('sha256');
+  for (const part of parts) hash.update(part);
+  return hash.digest('hex').slice(0, 8);
+};
+const dataFiles = readdirSync(DATA, { recursive: true })
+  .map((name) => name.replaceAll('\\', '/'))
+  .filter((name) => !/(^|\/)\./.test(name) && statSync(join(DATA, name)).isFile())
+  .sort();
+
+// The data files keep their names. Their version goes behind the name, so browsers may keep them for good (see core/data.js)
+const dataVersion = shortHash(dataFiles.flatMap((name) => [name, readFileSync(join(DATA, name))]));
+process.env.VITE_DATA = dataVersion;
+
+/** Writes sw.js with the list of everything the site needs to open without network */
 const offline = () => ({
   name: 'offline',
   apply: 'build',
   enforce: 'post',
   generateBundle(_, bundle) {
+    const isNeeded = (name) => /\.(js|css)$/.test(name) || /anek-(latin-latin|kannada-kannada)-wght/.test(name); // the font for Hindi is large
     const files = [
-      'index.html',
-      ...Object.keys(bundle).filter((f) => /\.(js|css)$/.test(f) || FONTS.test(f)),
-      ...list(DATA)
-        .map((f) => relative('public', f).replaceAll('\\', '/'))
-        .filter((f) => !f.startsWith('data/city/'))
-        .map((f) => `${f}?v=${version}`),
+      './', // not index.html: some hosts redirect that, and a redirected page can't be kept
+      ...Object.keys(bundle).filter(isNeeded),
+      ...dataFiles.filter((name) => !name.startsWith('city/')).map((name) => `data/${name}?v=${dataVersion}`),
     ];
-    const text = readFileSync('src/sw.js', 'utf8'),
+    const worker = readFileSync('src/sw.js', 'utf8'),
       page = bundle['index.html']?.source ?? readFileSync('index.html');
     this.emitFile({
       type: 'asset',
       fileName: 'sw.js',
-      source: text
+      source: worker
         .replace("['__FILES__']", JSON.stringify(files))
-        .replace('__VERSION__', short([text, page, ...files]))
-        .replace('__DATA__', version),
+        .replace('__VERSION__', shortHash([worker, page, ...files]))
+        .replace('__DATA__', dataVersion),
     });
   },
 });
 
 export default defineConfig({
   base: './',
-  server: { port: 5180, strictPort: true, host: '127.0.0.1' },
-  preview: { port: 5181, strictPort: true, host: '127.0.0.1' },
+  server: { host: '127.0.0.1', port: PORT, strictPort: true },
+  preview: { host: '127.0.0.1', port: PORT + 1, strictPort: true },
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 900 },
   plugins: [offline()],
 });

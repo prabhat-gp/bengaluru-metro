@@ -1,105 +1,109 @@
-import * as T from 'three';
+import * as THREE from 'three';
 
-/* Programs for the graphics chip, made ready before they are needed. Left alone, each is made the moment something new comes into view, and the picture
-   stands still for it: up to a quarter of a second, right in the middle of the first flight into the city. */
-export function makeWarm(K) {
-  const { R, scene, cam, cs } = K,
-    gl = R.getContext(),
-    par = gl.getExtension('KHR_parallel_shader_compile'),
-    program = (m) => R.properties.get(m).currentProgram,
-    runs = (p) => gl.getProgramParameter(p.program, gl.LINK_STATUS) || gl.isContextLost(),
-    rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  R.debug.checkShaderErrors = false; // looking for errors makes the browser wait for each program. Here they are looked for once it is done
+const TRIES = 250,
+  PAUSE = 12, // milliseconds
+  LONGEST_WAIT = 1500;
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Makes the programs for the graphics chip ready before they are needed. Left alone, each is made the moment something new comes into view,
+ * and the picture stands still for it: up to a quarter of a second, right in the middle of the first flight into the city.
+ */
+export function makeWarm(world) {
+  const { renderer, scene, camera, rig, materials } = world,
+    gl = renderer.getContext(),
+    canAsk = Boolean(gl.getExtension('KHR_parallel_shader_compile')),
+    programOf = (material) => renderer.properties.get(material).currentProgram,
+    works = ({ program }) => gl.getProgramParameter(program, gl.LINK_STATUS) || gl.isContextLost(),
+    isSeen = ({ material, layers }) => material && layers.test(camera.layers);
+  renderer.debug.checkShaderErrors = false; // looking for errors makes the browser wait for each program. Here it is done once they are ready
 
   // until the browser and the chip are done with everything asked so far. The page goes on meanwhile
-  const done = async (l = []) => {
-    if (par) for (let n = 0; n < 250 && !l.every((p) => p.isReady()); n++) await rest(12);
-    const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  const finish = async (programs = []) => {
+    if (canAsk) for (let i = 0; i < TRIES && !programs.every((program) => program.isReady()); i++) await pause(PAUSE);
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
-    for (let n = 0; n < 250 && gl.getSyncParameter(s, gl.SYNC_STATUS) != gl.SIGNALED; n++) await rest(12);
-    gl.deleteSync(s);
+    for (let i = 0; i < TRIES && gl.getSyncParameter(sync, gl.SYNC_STATUS) != gl.SIGNALED; i++) await pause(PAUSE);
+    gl.deleteSync(sync);
   };
-  const make = (o) => {
-    if (program(o.material)) return null;
-    R.compile(o, cam, scene);
-    return program(o.material);
+  // the program for an object, or null when it was there already
+  const makeProgram = (object) => {
+    if (programOf(object.material)) return null;
+    renderer.compile(object, camera, scene);
+    return programOf(object.material);
   };
 
   // some drivers finish a program only when something is drawn with it: so each draws once, on a pixel or two, before the picture is cleared
-  const room = new T.Scene(),
-    port = new T.Vector4();
-  let turn = null,
-    drawn = null;
-  const draw = () => {
-    if (!turn) return;
-    const g = turn.geometry,
-      n = g.instanceCount;
-    if (n === 0) g.instanceCount = 1;
-    turn.layers.mask = cam.layers.mask;
-    R.getViewport(port);
-    R.setViewport(0, 0, 2, 2);
-    R.render(room, cam);
-    R.setViewport(port);
-    if (n === 0) g.instanceCount = 0;
+  const room = new THREE.Scene(),
+    viewport = new THREE.Vector4();
+  let waiting = null; // { mesh, resolve }
+  const drawWaiting = () => {
+    if (!waiting) return;
+    const { mesh, resolve } = waiting,
+      { geometry } = mesh,
+      isEmpty = geometry.instanceCount === 0;
+    if (isEmpty) geometry.instanceCount = 1;
+    mesh.layers.mask = camera.layers.mask;
+    renderer.getViewport(viewport);
+    renderer.setViewport(0, 0, 2, 2);
+    renderer.render(room, camera);
+    renderer.setViewport(viewport);
+    if (isEmpty) geometry.instanceCount = 0;
     room.clear();
-    turn = null;
-    drawn();
+    waiting = null;
+    resolve();
   };
-  const filled = (g) => g.attributes.position?.count > 0 && Object.values(g.attributes).every((a) => a.count > 0);
-  const once = (o) =>
-    new Promise((ok) => {
-      let q;
-      if (o.isInstancedMesh) {
-        q = new T.InstancedMesh(o.geometry, o.material, 1);
-        q.instanceMatrix = o.instanceMatrix;
-        q.instanceColor = o.instanceColor;
-      } else q = new T.Mesh(o.geometry, o.material);
-      q.frustumCulled = q.matrixAutoUpdate = false;
-      room.add(q);
-      turn = q;
-      drawn = ok;
-      setTimeout(ok, 1500);
+  const isFilled = ({ attributes }) =>
+    attributes.position?.count > 0 && Object.values(attributes).every((attribute) => attribute.count > 0);
+  const drawOnce = ({ isInstancedMesh, geometry, material, instanceMatrix, instanceColor }) =>
+    new Promise((resolve) => {
+      const mesh = isInstancedMesh ? new THREE.InstancedMesh(geometry, material, 1) : new THREE.Mesh(geometry, material);
+      if (isInstancedMesh) Object.assign(mesh, { instanceMatrix, instanceColor });
+      mesh.frustumCulled = mesh.matrixAutoUpdate = false;
+      room.add(mesh);
+      waiting = { mesh, resolve };
+      setTimeout(resolve, LONGEST_WAIT);
     });
 
-  return {
-    draw,
-    // for the first picture: all it needs, at once
-    async first() {
-      const l = new Set();
-      scene.traverseVisible((o) => {
-        const p = o.material && o.layers.test(cam.layers) && make(o);
-        if (p) l.add(p);
-      });
-      await done([...l]);
-      if (![...l].every(runs)) throw new Error('a program of the 3D view does not run here');
-    },
-    // everything else, one after the other, while the camera rests
-    async others() {
-      const seen = new Set(),
-        of = new Map(),
-        empty = new T.BufferGeometry();
-      scene.traverseVisible((o) => o.material && o.layers.test(cam.layers) && seen.add(program(o.material)));
-      scene.traverse((o) => {
-        if (o.material && (!of.has(o.material) || !filled(of.get(o.material).geometry))) of.set(o.material, o);
-      });
-      for (const m of K.mats) {
-        K.warming = false;
-        while (cs.fly || K.camera.ptr.size || performance.now() < cs.busyT || document.hidden) await rest(150);
-        const o = of.get(m) || new T.Mesh(empty, m),
-          p = make(o) || program(m);
-        if (seen.has(p)) continue;
-        seen.add(p);
-        K.warming = true;
-        await done([p]);
-        if (!runs(p)) console.warn('A program of the 3D view does not run here:', gl.getProgramInfoLog(p.program));
-        else if (filled(o.geometry)) await once(o);
-        else {
-          p.getUniforms();
-          p.getAttributes();
-        }
-        await done();
-      }
-      K.warming = false;
-    },
+  /** All that the first picture needs, at once */
+  const warmFirst = async () => {
+    const programs = new Set();
+    scene.traverseVisible((object) => {
+      const program = isSeen(object) && makeProgram(object);
+      if (program) programs.add(program);
+    });
+    await finish([...programs]);
+    if (![...programs].every(works)) throw new Error('a program of the 3D view does not run here');
   };
+  const isBusy = () => rig.flight || rig.pointers.size || performance.now() < rig.busyUntil || document.hidden;
+  /** Everything else, one after the other, while the camera rests */
+  const warmOthers = async () => {
+    const done = new Set(),
+      users = new Map(), // material → an object that shows it, if possible one with something in it
+      empty = new THREE.BufferGeometry();
+    scene.traverseVisible((object) => isSeen(object) && done.add(programOf(object.material)));
+    scene.traverse((object) => {
+      const { material } = object;
+      if (material && !(users.has(material) && isFilled(users.get(material).geometry))) users.set(material, object);
+    });
+    for (const material of materials) {
+      world.isWarming = false;
+      while (isBusy()) await pause(150);
+      const object = users.get(material) || new THREE.Mesh(empty, material),
+        program = makeProgram(object) || programOf(material);
+      if (done.has(program)) continue;
+      done.add(program);
+      world.isWarming = true;
+      await finish([program]);
+      if (!works(program)) console.warn('A program of the 3D view does not run here:', gl.getProgramInfoLog(program.program));
+      else if (isFilled(object.geometry)) await drawOnce(object);
+      else {
+        program.getUniforms();
+        program.getAttributes();
+      }
+      await finish();
+    }
+    world.isWarming = false;
+  };
+  return { drawWaiting, warmFirst, warmOthers };
 }

@@ -1,23 +1,63 @@
-// Places and station exits with their signs: OpenStreetMap, read from OpenFreeMap map tiles -> pois.json in the current folder.
+// Places and station exits with their signs: OpenStreetMap, from the map tiles of OpenFreeMap
 //
-//   copy this file into an empty folder, then:  npm i @mapbox/vector-tile pbf  &&  node get_places.mjs WORK
+//   npm install --no-save @mapbox/vector-tile@3 pbf@5
+//   node tools/get_places.mjs WORK TILES
 //
-// WORK/gtfs says where the stations and lines are: close to them the detailed tiles are read, elsewhere the coarse ones.
-import fs from 'fs'; import { VectorTile } from '@mapbox/vector-tile'; import * as Pbf from 'pbf';
-const G = process.argv[2] + '/gtfs/', Reader = Pbf.PbfReader || Pbf.default, tiles = (await (await fetch('https://tiles.openfreemap.org/planet')).json()).tiles[0];
-const X = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z), Y = (lat, z) => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z) };
+// Reads WORK/gtfs to know where the stations and lines are: near them it takes the detailed tiles, elsewhere the coarse ones.
+// Writes the tiles and pois.json into TILES, an empty folder.
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { VectorTile } from '@mapbox/vector-tile';
+import { PbfReader } from 'pbf';
+import { fetchTiles, openFreeMap, tilesOf } from './tiles.mjs';
 
-const want = new Set(), near = [], d = .0035; for (let x = X(77.32, 12); x <= X(77.84, 12); x++) for (let y = Y(13.27, 12); y <= Y(12.65, 12); y++) want.add(`12/${x}/${y}`);
-for (const r of fs.readFileSync(G + 'stops.txt', 'utf8').split('\n').slice(1)) { const m = r.match(/,(1[23]\.\d+),(77\.\d+),1,/); if (m) near.push([+m[1], +m[2]]) }
-for (const r of fs.readFileSync(G + 'shapes.txt', 'utf8').split('\n').slice(1)) { const p = r.split(','); if (p[1]) near.push([+p[1], +p[2]]) }
-for (const [a, o] of near) for (const i of [-d, d]) for (const j of [-d, d]) want.add(`14/${X(o + j, 14)}/${Y(a + i, 14)}`);
+const [work, folder] = process.argv.slice(2),
+  AREA = [77.32, 12.65, 77.84, 13.27], // west, south, east, north
+  NEAR = 0.0035, // degrees around a station or a line
+  COARSE = 12,
+  DETAILED = 14;
 
-const queue = [...want]; let failed = 0; // tiles already in the folder are not fetched again
-await Promise.all(Array.from({ length: 8 }, async () => { while (queue.length) { const k = queue.pop(), f = k.replaceAll('/', '_') + '.pbf'; if (fs.existsSync(f)) continue; const [z, x, y] = k.split('/'); try { const r = await fetch(tiles.replace('{z}', z).replace('{x}', x).replace('{y}', y), { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw r.status; fs.writeFileSync(f, Buffer.from(await r.arrayBuffer())) } catch { failed++ } } }));
-if (failed) { console.log(failed, 'of', want.size, 'tiles failed: run it again'); process.exit(1) }
+const rowsOf = (file) => readFileSync(`${work}/gtfs/${file}`, 'utf8').split('\n').slice(1);
+const pointsOfMetro = () => {
+  const stations = rowsOf('stops.txt')
+      .map((row) => row.match(/,(1[23]\.\d+),(77\.\d+),1,/))
+      .filter(Boolean),
+    shapes = rowsOf('shapes.txt')
+      .map((row) => row.split(','))
+      .filter((row) => row[1]);
+  return [...stations, ...shapes].map(([, lat, lon]) => [+lat, +lon]);
+};
+const detailedTiles = pointsOfMetro().flatMap(([lat, lon]) =>
+  tilesOf([lon - NEAR, lat - NEAR, lon + NEAR, lat + NEAR], DETAILED).map(String),
+);
+const tiles = [...tilesOf(AREA, COARSE), ...[...new Set(detailedTiles)].map((tile) => tile.split(',').map(Number))];
+await fetchTiles(folder, tiles, 'pbf', await openFreeMap());
 
-const out = [];
-for (const f of fs.readdirSync('.').filter(f => f.endsWith('.pbf'))) { const [z, x, y] = f.replace('.pbf', '').split('_').map(Number), t = new VectorTile(new Reader(fs.readFileSync(f)));
-  for (const name of ['poi', 'place']) { const L = t.layers[name]; for (let i = 0; L && i < L.length; i++) { const F = L.feature(i), p = F.properties, g = F.loadGeometry()[0][0], n = 2 ** z, e = L.extent, title = p['name:en'] || p['name:latin'] || p.name; if (!title || g.x < 0 || g.y < 0 || g.x >= e || g.y >= e) continue;
-    out.push([name, z, p.class, p.subclass || '', title, +(Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + g.y / e) / n))) * 180 / Math.PI).toFixed(5), +((x + g.x / e) / n * 360 - 180).toFixed(5), p.rank || 0]) } } }
-fs.writeFileSync('pois.json', JSON.stringify(out)); console.log(want.size, 'tiles,', out.length, 'names, of which', out.filter(o => o[3] == 'subway_entrance').length, 'station exits');
+const round = (degrees) => +degrees.toFixed(5);
+const placesIn = (file) => {
+  const [zoom, x, y] = file.replace('.pbf', '').split('_').map(Number),
+    { layers } = new VectorTile(new PbfReader(readFileSync(`${folder}/${file}`))),
+    size = 2 ** zoom,
+    places = [];
+  for (const kind of ['poi', 'place']) {
+    const layer = layers[kind];
+    for (let i = 0; i < (layer?.length ?? 0); i++) {
+      const feature = layer.feature(i),
+        { extent } = layer,
+        { class: group, subclass, rank, ...names } = feature.properties,
+        [[point]] = feature.loadGeometry(),
+        name = names['name:en'] || names['name:latin'] || names.name,
+        isInTile = point.x >= 0 && point.y >= 0 && point.x < extent && point.y < extent;
+      if (!name || !isInTile) continue;
+      const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + point.y / extent)) / size))) * 180) / Math.PI,
+        lon = ((x + point.x / extent) / size) * 360 - 180;
+      places.push([kind, zoom, group, subclass || '', name, round(lat), round(lon), rank || 0]);
+    }
+  }
+  return places;
+};
+const places = readdirSync(folder)
+    .filter((file) => file.endsWith('.pbf'))
+    .flatMap(placesIn),
+  exits = places.filter(([, , , subclass]) => subclass == 'subway_entrance');
+writeFileSync(`${folder}/pois.json`, JSON.stringify(places));
+console.log(tiles.length, 'tiles,', places.length, 'names, of which', exits.length, 'station exits');

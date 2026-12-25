@@ -1,12 +1,13 @@
-/* Exits: a letter as on the signs, the side it is on, and what is near it. */
-import { P, S, M, st } from '../state.js';
-import { t, sign, place } from '../i18n/index.js';
+import { planner, stations, scene, state } from '../state.js';
+import { t, signText, placeName } from '../i18n/index.js';
 import { esc } from './base.js';
-import { IC } from './icons.js';
-import { comma, exBadge } from './format.js';
+import { icons } from './icons.js';
+import { commaList, exitBadge } from './format.js';
 
-// "north" as "north side", in every language
-export const wind = (w) =>
+const FIRST_TRAINS = 4 * 3600,
+  LATE_EVENING = 22 * 3600; // from then on BMRCL keeps only one gate open at some stations
+
+const sideName = (direction) =>
   ({
     north: t('north side'),
     'north-east': t('north-east side'),
@@ -16,105 +17,118 @@ export const wind = (w) =>
     'south-west': t('south-west side'),
     west: t('west side'),
     'north-west': t('north-west side'),
-  })[w];
-const from = (e) => wind(P.way(S[e.s].x, S[e.s].z, e.x, e.z)),
-  signOf = (e) => (e.side ? t('{x} side', { x: esc(sign(e.side)) }) : ''),
-  road = (e) => e.over?.r && { road: esc(place(e.over.r)) }, // the road its foot bridge goes over
-  low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
-export const exName = (e, enter) => {
-  if (e.l) return t(enter ? 'Entrance {l}' : 'Exit {l}', { l: esc(e.l) });
-  if (road(e)) return enter ? t('Foot bridge over {road}', road(e)) : t('Exit by foot bridge');
-  if (e.over?.only == 'lift') return t('Lift on the {side}', { side: from(e) });
-  return t(enter ? 'Entrance on the {side}' : 'Exit on the {side}', { side: signOf(e) || from(e) });
+  })[direction];
+export const sideOf = (from, to) => sideName(planner.compass(from.x, from.z, to.x, to.z));
+const compassSide = (exit) => sideOf(stations[exit.station], exit),
+  signSide = (exit) => (exit.side ? t('{x} side', { x: esc(signText(exit.side)) }) : ''),
+  bridgeRoad = (exit) => exit.bridge?.road && { road: esc(placeName(exit.bridge.road)) },
+  lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+
+export const exitName = (exit, isEntrance) => {
+  if (exit.letter) return t(isEntrance ? 'Entrance {l}' : 'Exit {l}', { l: esc(exit.letter) });
+  if (bridgeRoad(exit)) return isEntrance ? t('Foot bridge over {road}', bridgeRoad(exit)) : t('Exit by foot bridge');
+  if (exit.bridge?.only == 'lift') return t('Lift on the {side}', { side: compassSide(exit) });
+  return t(isEntrance ? 'Entrance on the {side}' : 'Exit on the {side}', { side: signSide(exit) || compassSide(exit) });
 };
-// how it gets to the street, or where that is
-const how = (e, enter) => {
-  const r = road(e);
-  if (r && enter) return e.l ? t('Foot bridge over {road}', r) : '';
-  if (r && e.over.far) return t(e.l ? 'Across {road}, by foot bridge' : 'Across {road}', r);
-  if (r) return t(e.l ? 'Foot bridge, stairs on the station side' : 'Stairs on the station side');
-  if (e.over?.long) return t('By foot bridge');
-  return e.l && !e.side ? t('On the {side}', { side: from(e) }) : '';
+const routeToStreet = (exit, isEntrance) => {
+  const road = bridgeRoad(exit);
+  if (road && isEntrance) return exit.letter ? t('Foot bridge over {road}', road) : '';
+  if (road && exit.bridge.across) return t(exit.letter ? 'Across {road}, by foot bridge' : 'Across {road}', road);
+  if (road) return t(exit.letter ? 'Foot bridge, stairs on the station side' : 'Stairs on the station side');
+  if (exit.bridge?.long) return t('By foot bridge');
+  return exit.letter && !exit.side ? t('On the {side}', { side: compassSide(exit) }) : '';
 };
-// what comes after the name. mid: in the middle of a sentence
-export const exSide = (e, enter, mid) => {
-  const s = e.l || road(e) ? signOf(e) : '',
-    h = how(e, enter);
-  return s && h ? s + ', ' + low(h) : s || (mid ? low(h) : h);
+export const exitSide = (exit, isEntrance, midSentence) => {
+  const sign = exit.letter || bridgeRoad(exit) ? signSide(exit) : '',
+    route = routeToStreet(exit, isEntrance);
+  if (sign) return route ? `${sign}, ${lowerFirst(route)}` : sign;
+  return midSentence ? lowerFirst(route) : route;
 };
 
-/* A gate can be shut: from 10 pm on, some stations keep only one open (BMRCL), and a few gates are reported shut at times. time: when you get there */
-export const gateNote = (e, s, time) =>
-  e?.shut
-    ? t('This gate may be shut.')
-    : e && time >= 79200 && P.ways(s.i).length > 1
-      ? t('After 10 pm this gate may be shut.')
-      : '';
+export const gateNote = (exit, station, time) => {
+  if (exit?.shut) return t('This gate may be shut.');
+  const mayClose = exit && (time >= LATE_EVENING || time < FIRST_TRAINS) && planner.exitGroups(station.i).length > 1;
+  return mayClose ? t('After 10 pm this gate may be shut.') : '';
+};
+export const noExitNote = (station, place, leaving) => {
+  const advice = place && t(leaving ? 'Leave on the {side}.' : 'Enter on the {side}.', { side: sideOf(station, place) });
+  return `<p class="note">${t('The exits of this new station aren’t on the map yet.')}${advice ? ' ' + advice : ''}</p>`;
+};
 
-const lift = () => `<span class="wc" title="${t('Wheelchair access')}">${IC.acc}</span>`;
-// one exit as a button that shows it on the map
-export const exRow = (e, enter) =>
-  `<button class="ex" data-ex="${e.k}">${exBadge(e)}<span><b>${exName(e, enter)}</b>${e.acc == 1 ? lift() : ''}${exSide(e, enter) ? `<small>${exSide(e, enter)}</small>` : ''}</span>${M ? IC.chev : ''}</button>`;
+const liftMark = (exits) =>
+  exits.some((exit) => exit.hasLift) ? `<span class="step-free" title="${t('Wheelchair access')}">${icons.acc}</span>` : '';
+const smallText = (...parts) => (parts.some(Boolean) ? `<small>${parts.filter(Boolean).join('. ')}</small>` : '');
 
-export const noExit = (s, o, leaving) =>
-  `<p class="note">${t('The exits of this new station aren’t on the map yet.')}${
-    o ? ' ' + t(leaving ? 'Leave on the {side}.' : 'Enter on the {side}.', { side: wind(P.way(s.x, s.z, o.x, o.z)) }) : ''
-  }</p>`;
+export const exitRow = (exit, isEntrance) => {
+  const name = `<b>${exitName(exit, isEntrance)}</b>${liftMark([exit])}${smallText(exitSide(exit, isEntrance))}`;
+  return `<button class="tile" data-exit="${exit.key}">${exitBadge(exit)}<span>${name}</span>${scene ? icons.chev : ''}</button>`;
+};
 
-/* All exits of a station: one letter, one row. An exit whose foot bridge comes down on both sides of the road has two places to pick in its row.
-   Exits on one side of the tracks whose signs say the same share a row */
-const nearBy = (...l) => {
-  const x = l
-    .flatMap((e) => P.around(e.k, 3))
-    .sort((a, b) => a.v - b.v)
+const nearbyPlaces = (exits) => {
+  const names = exits
+    .flatMap((exit) => planner.placesNearExit(exit.key, 3))
+    .sort((a, b) => a.rank - b.rank)
     .slice(0, 2)
-    .map((p) => esc(place(p.name)))
-    .join(', ');
-  return x && t('Near {x}', { x });
+    .map((place) => esc(placeName(place.name)));
+  return names.length && t('Near {x}', { x: names.join(', ') });
 };
-const small = (...l) => (l.some(Boolean) ? `<small>${l.filter(Boolean).join('. ')}</small>` : '');
-const pick = (e, cls, html) =>
-  `<button class="${cls}" data-ex="${e.k}" aria-pressed="${st.ex == e.k}" aria-label="${comma(exName(e), exSide(e, 0, 1))}">${html}</button>`;
-const letter = (e) => pick(e, 'eb', e.l ? esc(e.l) : IC.out);
-const both = (g) => g.ends.length > 1 && g.ends.some((e) => e.over?.far);
-const twoRow = ({ ends }) => {
-  const [a, b] = ends,
-    same = a.side == b.side;
-  return `<div class="xr two" data-ex="${a.k}">${letter(a)}<span><b>${(same && signOf(a)) || t('Foot bridge over {road}', road(a))}</b>${ends
-    .map((e) =>
-      pick(
-        e,
-        'xe',
-        `<span>${e.over.far ? t('Across {road}', road(e)) : t('Station side')}${small(!same && signOf(e), e.shut && t('May be shut'), nearBy(e))}</span>${e.acc == 1 ? lift() : ''}`,
-      ),
-    )
-    .join('')}</span></div>`;
+const exitButton = (exit, className, html) => {
+  const label = commaList(exitName(exit), exitSide(exit, false, true));
+  return `<button class="${className}" data-exit="${exit.key}" aria-pressed="${state.exitKey == exit.key}" aria-label="${label}">${html}</button>`;
 };
-const oneRow = ({ l, ends }) => {
-  const e = l[0],
-    name = e.l ? signOf(e) : exName(e);
-  return `<div class="xr" data-ex="${e.k}">${l.length > 3 ? `<i class="ls">${l.map(letter).join('')}</i>` : l.map(letter).join('')}<span><b>${name || how(e)}</b>${small(name && how(e), l.some((q) => q.shut) && t('May be shut'), nearBy(...ends))}</span>${
-    l.some((q) => q.acc == 1) ? lift() : ''
-  }</div>`;
+const letterButton = (exit) => exitButton(exit, 'letter-box', exit.letter ? esc(exit.letter) : icons.out);
+
+// stairs on both sides of a road: two places to pick in one row
+const hasBothSides = ({ ends }) => ends.length > 1 && ends.some((exit) => exit.bridge?.across);
+const bothSidesRow = ({ ends }) => {
+  const [first, second] = ends,
+    sameSign = first.side == second.side,
+    title = (sameSign && signSide(first)) || t('Foot bridge over {road}', bridgeRoad(first));
+  const sideButton = (exit) => {
+    const place = exit.bridge.across ? t('Across {road}', bridgeRoad(exit)) : t('Station side'),
+      details = smallText(!sameSign && signSide(exit), exit.shut && t('May be shut'), nearbyPlaces([exit]));
+    return exitButton(exit, 'bridge-end', `<span>${place}${details}</span>${liftMark([exit])}`);
+  };
+  return `<div class="exit-row bridge" data-exit="${first.key}">${letterButton(first)}<span><b>${title}</b>${ends.map(sideButton).join('')}</span></div>`;
 };
-export function exList(s) {
+const exitsRow = ({ exits, ends }) => {
+  const [first] = exits,
+    name = first.letter ? signSide(first) : exitName(first),
+    route = routeToStreet(first),
+    letters = exits.map(letterButton).join(''),
+    details = smallText(name && route, exits.some((exit) => exit.shut) && t('May be shut'), nearbyPlaces(ends));
+  return (
+    `<div class="exit-row" data-exit="${first.key}">${exits.length > 3 ? `<i class="letters">${letters}</i>` : letters}` +
+    `<span><b>${name || route}</b>${details}</span>${liftMark(exits)}</div>`
+  );
+};
+export function exitList(station) {
   const rows = [];
-  for (const g of P.ways(s.i)) {
-    const e = g.ends[0],
-      o = e.side && !both(g) && rows.find((o) => o.side == e.side && o.at == g.at);
-    if (o) (o.l.push(e), o.ends.push(...g.ends));
-    else rows.push({ two: both(g), side: both(g) ? '' : e.side, at: g.at, l: [e], ends: [...g.ends] });
+  for (const group of planner.exitGroups(station.i)) {
+    const { tracksSide, ends } = group,
+      [first] = ends;
+    if (hasBothSides(group)) {
+      rows.push({ html: bothSidesRow(group) });
+      continue;
+    }
+    // exits on one side of the tracks whose signs say the same share a row
+    const row = first.side && rows.find((other) => other.side == first.side && other.tracksSide == tracksSide);
+    if (row) {
+      row.exits.push(first);
+      row.ends.push(...ends);
+    } else rows.push({ side: first.side, tracksSide, exits: [first], ends: [...ends] });
   }
-  if (!rows.length) return noExit(s);
-  return `<div class="xl">${rows.map((r) => (r.two ? twoRow(r) : oneRow(r))).join('')}</div>`;
+  if (!rows.length) return noExitNote(station);
+  return `<div class="exit-list">${rows.map((row) => row.html || exitsRow(row)).join('')}</div>`;
 }
 
-/* ---------- links to Google Maps, for live traffic on the way to or from the station ---------- */
-const ll = (p) => encodeURIComponent(`${(12.9757 - p.z / 110640).toFixed(5)},${(77.5929 + p.x / 108480).toFixed(5)}`);
-export const gmap = (a, b, how) =>
-  `<a class="web" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${ll(a)}&destination=${ll(b)}&travelmode=${how}">${IC.web}${t('Open in Google Maps')}</a>`;
-export const maps = (q, o, leaving) => {
-  const e = P.exit(q.ex) || q.s,
-    [a, b] = leaving ? [e, o] : [o, e];
-  return gmap(a, b, { walk: 'walking', bus: 'transit', auto: 'driving' }[q.mode]);
+const latLon = ({ x, z }) => encodeURIComponent(`${(12.9757 - z / 110640).toFixed(5)},${(77.5929 + x / 108480).toFixed(5)}`);
+export const googleMapsLink = (from, to, mode) => {
+  const url = `https://www.google.com/maps/dir/?api=1&origin=${latLon(from)}&destination=${latLon(to)}&travelmode=${mode}`;
+  return `<a class="maps-link" target="_blank" rel="noopener" href="${url}">${icons.web}${t('Open in Google Maps')}</a>`;
+};
+export const accessMapsLink = (connection, place, leaving) => {
+  const gate = planner.exit(connection.exit) || connection.station,
+    [from, to] = leaving ? [gate, place] : [place, gate];
+  return googleMapsLink(from, to, { walk: 'walking', bus: 'transit', auto: 'driving' }[connection.mode]);
 };

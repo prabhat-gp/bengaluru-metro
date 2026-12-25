@@ -1,0 +1,4 @@
+dist/
+public/data/
+tools/data/
+package-lock.json

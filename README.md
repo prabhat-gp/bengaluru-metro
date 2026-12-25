@@ -1,67 +1,73 @@
-# Bengaluru metro in 3D
+# Bengaluru Metro 3D
 
-Plan a trip on Bengaluru's metro from door to door, with the right platform, change and **exit**, and watch the trains move through a 3D city.
+Plan a trip on Bengaluru's metro from door to door, and watch the trains move through a 3D city.
 
-## Start it
+![A train on the Purple Line](docs/city.webp)
+
+- **Trips from door to door:** the best way over one, two or more lines, with platforms, changes and fares.
+- **The right exit:** which gate to take, what is near it, and which ones have a lift.
+- **Ride along:** follow the train of your trip from the platform to the exit, through the tunnels too.
+- **Stations:** the next and the last trains, for every direction.
+- **Future lines:** what opens where, and when, up to 2033.
+- In English, Kannada and Hindi, on laptops and phones. Once opened, it works without network.
+
+![A trip with two changes](docs/trip.webp)
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
-npm install     # only the first time
-npm run dev     # then open http://127.0.0.1:5180
+npm install
+npm run dev
 ```
 
-`npm run build` makes the version for a web server in `dist/` (plain files, no server program needed). `npm run preview` shows it on http://127.0.0.1:5181.
-The built version also opens without network once it has been open for about ten seconds, for example on an underground platform.
+Then open http://127.0.0.1:5180.
 
-## What is where
+| Command           | What it does                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`     | Starts the app and updates it while you edit                                                                         |
+| `npm run build`   | Builds the site into `dist/`: plain files for any web server (the link on `404.html` goes to the root of the domain) |
+| `npm run preview` | Shows the built site on http://127.0.0.1:5181                                                                        |
+| `npm test`        | Tests the trips, exits, search and translations                                                                      |
+| `npm run format`  | Formats all files                                                                                                    |
+| `npm run check`   | Formatting, lint, tests and build: run it before you commit                                                          |
+
+## Structure
 
 ```
-index.html            the page
 src/
-  main.js             starts everything: first planner and flat map, then the 3D city
-  app.js              the views, clicks, links and the clock
-  core/               data.js loads the files, planner.js finds the trips
-  ui/                 one file per part of the screen: trip, stations, future lines, search, time, ride, exits, sheet on phones ...
-  scene/              the 3D city: ground, city, tracks, stations, trains, people, tunnels, landmarks, labels, light, camera
-  flat/               the flat map, while the city loads and where 3D can't run
-  i18n/               English is in the code; kn.js and hi.js hold Kannada and Hindi
-  styles/             CSS; phone.css holds everything that is different on a phone, upright and sideways
-  sw.js               lets the built version open without network
-public/data/          timetable, map and city, in small files
-tests/                planner, words and search tests; lab.html shows the 3D scene alone
-tools/                scripts that make public/data (see tools/README.md)
+  main.js        starts the planner and a flat map first, then the 3D city
+  app.js         clicks, keys and links
+  state.js       what is open and chosen at the moment
+  core/          loads the data and plans the trips
+  ui/            the panel, one file for each part of it
+  scene/         the 3D view: camera, city, metro, overlay, shaders, textures
+  i18n/          Kannada and Hindi; the English text is the key
+  styles/        phone.css holds what is different on a phone
+  sw.js          keeps the site for use without network
+public/data/     timetable, map and city
+tests/
+tools/           makes the files in public/data
 ```
 
 ## Links
 
-A trip can be shared as a link: `#from=ETCT&to=p:Church Street`. Stations go by their code (`KGWA` is Majestic), places by `p:` and their name.
-`#stations` and `#future` open those tabs, `?lang=kn` and `?lang=hi` the other languages.
-
-## Light on every device
-
-- The planner is on screen before the 3D code has loaded. Only the blocks of the city near the view are fetched.
-- `src/scene/loop.js` measures each frame and turns down sharpness, shadows and detail in steps when a device can't keep up.
-  It draws at most 30 pictures a second, and fewer when nothing moves.
-- `src/scene/warm.js` makes the graphics programs ready while the map stands still, so the first flight into the city doesn't stutter.
-- Where WebGL 2 is missing, or a part of the 3D view can't run, the flat map stays and everything else works.
-
-## Tests
-
-```bash
-node tests/planner.mjs GTFS_FOLDER metro    # also: doors, sense, by
-node tests/exits.mjs                        # one letter is one exit, no exit under the tracks
-node tests/words.mjs                        # nothing left to translate?
-node tests/search.mjs                       # every station found by its name in all three languages
-npx eslint .
-```
-
-GTFS_FOLDER is the unzipped timetable, see [tools/README.md](tools/README.md).
+| Address                         | Opens                                                             |
+| ------------------------------- | ----------------------------------------------------------------- |
+| `#from=ETCT&to=p:Church Street` | A trip, from a station (by its code) to a place (`p:` and a name) |
+| `#stations`, `#future`          | A tab                                                             |
+| `?lang=kn`, `?lang=hi`          | A language                                                        |
 
 ## Good to know
 
-- Trains follow the timetable. BMRCL has no public live feed, so a delay is not shown.
-- Times on the road are averages for the hour, not live traffic.
-- The timetable is valid until 5 Dec 2027. [tools/README.md](tools/README.md) says how to put in a new one, and how to add a line that opens.
-- Your location stays on the device.
-- Not connected with BMRCL.
-- The map data in `public/data` and `tools/data` comes from OpenStreetMap and Overture Maps (© OpenStreetMap contributors) and stays under their licence, ODbL 1.0.
-  All sources and licences are in [tools/README.md](tools/README.md) and in the app under "About this app".
+- Trains follow the timetable, which is valid until 5 December 2027. BMRCL has no public live feed, so delays are not shown.
+- Times on the road are averages for the hour. The location of a person stays on the device.
+- The 3D view measures itself and lowers its detail on slow devices. Without WebGL 2 the flat map stays, and everything else works.
+- [tools/README.md](tools/README.md) says how to put in a new timetable or a line that opens.
+
+## Sources
+
+Map data © OpenStreetMap contributors and Overture Maps, under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+Timetable: BMRCL, through [bmrcl-gtfs](https://github.com/Vonter/bmrcl-gtfs). All sources and licences are in [tools/README.md](tools/README.md).
+This project is not connected with BMRCL.

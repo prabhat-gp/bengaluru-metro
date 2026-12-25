@@ -98,7 +98,7 @@ def tail(p, c, by=310):
 
 lines, elevated, axes, behind = {}, [], [], {}
 for k, (nm, k2, col) in LINES.items():
-    sid = max({t['shape_id'] for t in trips.values() if t['route_id'] == k and t['direction_id'] == '0'}, key=lambda s: len(shapes[s])); p = [q[1:] for q in sorted(shapes[sid])]; p = simplify(p, 1.2)
+    sid = max(sorted({t['shape_id'] for t in trips.values() if t['route_id'] == k and t['direction_id'] == '0'}), key=lambda s: len(shapes[s])); p = [q[1:] for q in sorted(shapes[sid])]; p = simplify(p, 1.2)
     dense, L = [], 0.0
     for a, b in zip(p, p[1:]):
         d = dist(a, b); m = max(1, int(d / 20))

@@ -78,6 +78,7 @@ if math.hypot(one[-2] - two[0], one[-1] - two[1]) < 60:
         one += two[i + 2:i + 4]
     one += [round(end[1]), round(end[2])]
 
+assert len(net['fut']) == len(FACTS), 'a line was added or has opened: FACTS has to be in the same order as FUTURE in build_net.py'
 for f, q in zip(net['fut'], FACTS):
     st, last = [], None
     for names in q['st']:

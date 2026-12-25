@@ -1,16 +1,20 @@
 {
   "name": "bengaluru-metro-3d",
-  "private": true,
   "version": "1.0.0",
-  "description": "Find your way on the Bengaluru metro, in 3D",
+  "private": true,
+  "description": "Plan a trip on the Bengaluru metro from door to door, in 3D",
   "type": "module",
   "engines": {
-    "node": ">=20.19"
+    "node": "^20.19.0 || ^22.13.0 || >=24"
   },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "check": "prettier --check . && eslint . && node --test && vite build"
   },
   "dependencies": {
     "@fontsource-variable/anek-devanagari": "^5.3.1",
@@ -21,8 +25,10 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
+    "espree": "^11.2.0",
     "globals": "^17.15.1",
     "prettier": "^3.10.3",
+    "prettier-plugin-glsl": "^0.3.1",
     "vite": "^8.4.5"
   }
 }

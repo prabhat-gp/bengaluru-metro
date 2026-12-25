@@ -1,39 +1,51 @@
-/* What the whole app shares: the data, the planner, the 3D scene once it is there, and what the person has chosen so far. */
-export let N = null, // the metro network
-  P = null, // the trip planner
-  S = null, // the stations
-  M = null; // the 3D scene, null while it loads or where it cannot run
+export let network = null, // net.json: lines, stations, timetable, fares
+  planner = null,
+  stations = null,
+  scene = null; // null while it loads, and where 3D cannot run
 
-export const setData = (net, plan) => {
-  N = net;
-  P = plan;
-  S = plan.S;
+export const setData = (loadedNetwork, loadedPlanner) => {
+  network = loadedNetwork;
+  planner = loadedPlanner;
+  stations = loadedPlanner.stations;
 };
-export const setScene = (m) => (M = m);
+export const setScene = (value) => (scene = value);
 
 export const DAY = 86400;
 
-export const st = {
-  v: 'home', // the screen: home, trip, ride, list, stn, train, future, line
-  tab: 'trip',
-  prev: 'home', // where Back leads from a station or a train
-  from: null,
+export const state = {
+  view: 'home', // home, trip, ride, stations, station, train, future or line
+  previousView: 'home',
+  tab: 'trip', // trip, stations or future
+  message: null,
+  city: 'loading', // loading, on or off: the 3D scene
+
+  from: null, // see stationEnd and placeEnd in ui/trip.js
   to: null,
-  act: null, // the field being typed in
-  sug: [],
-  hi: -1,
-  when: null, // null: now. Otherwise {day, t, set, by}: leave at, or arrive by, that time
-  res: null, // what the planner found
-  way: 0,
-  pick: 0,
-  open: null, // the step of the trip that is open
-  ex: null, // the exit that was tapped
-  stn: null,
-  line: null, // the open line in the list of stations
-  q: '',
-  year: 2039, // future lines up to this year
-  fut: null, // the open future line
-  train: null,
+  activeField: null, // from or to, while somebody types there
+  locatingField: null, // the field that waits for the position of the device
+  suggestions: [],
+  highlighted: -1,
+  position: null,
+
+  when: null, // null is now, otherwise { day, t, set, by }
+  whenOpen: false,
+  editing: false,
+
+  result: null, // the ways the planner found
+  direct: null, // instead of a result: the whole trip on foot, or by road when noMetro
+  noMetro: false,
+  reason: '',
+  wayIndex: 0,
+  tripIndex: 0,
+  openStep: null,
+  exitKey: null,
   ride: null,
-  me: null, // where the person is
+
+  stationIndex: null,
+  lineId: null,
+  query: '',
+  train: null, // { run, offset }
+
+  futureYear: 2039,
+  futureIndex: null,
 };

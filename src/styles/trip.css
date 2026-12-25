@@ -1,63 +1,62 @@
-/* a trip: the summary, the steps, the other ways */
-#sum {
+/* A trip: the summary, the steps, the other ways */
+#summary {
   margin: 14px 20px 0;
   padding: 13px 14px 12px;
   border-radius: 14px;
   background: var(--sign);
   color: #fff;
 }
-.s1 {
+.summary-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
 }
-.s1 h2 {
+.summary-head h2 {
   font-size: 23px;
 }
-.s1 h2 small {
+.summary-head h2 small {
   font-size: 16px;
   color: #c3c9d3;
   letter-spacing: 0;
 }
-.s1 b {
+.summary-head b {
   font-size: 17px;
   flex: none;
 }
-.s2 {
+.chain {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 3px;
   margin: 9px 0 8px;
 }
-.s2 > span {
+.chain > span {
   display: inline-flex;
   align-items: center;
   gap: 3px;
 }
-.s2 > span > svg.i {
+.chain > span > svg.icon {
   width: 13px;
   height: 13px;
   opacity: 0.55;
 }
-.s2 .bg.l {
+.chain .badge.large {
   min-width: 27px;
   height: 27px;
 }
-.cp {
+.road-part {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   font-size: 14.5px;
   color: #dfe3ea;
 }
-.cp svg.i {
+.road-part svg.icon {
   width: 18px;
   height: 18px;
 }
-/* the exit, as on the signs in the station */
-.cx {
+.exit-sign {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -70,7 +69,7 @@
   font-size: 15px;
   line-height: 1.3;
 }
-.cx b {
+.exit-sign b {
   display: grid;
   place-items: center;
   min-width: 21px;
@@ -84,12 +83,12 @@
   font-size: 15px;
   line-height: 1;
 }
-.cx.o {
+.exit-sign.secondary {
   background: none;
   color: #fff;
   box-shadow: inset 0 0 0 1.5px #ffffff80;
 }
-#sum .m {
+#summary .quiet {
   color: #b9c0cb;
 }
 .times {
@@ -111,36 +110,35 @@
   font-weight: 500;
   line-height: 1.25;
 }
-/* the steps, one line each */
 .steps {
   list-style: none;
   margin: 8px 0 0;
   padding: 0;
 }
-.sp {
+.step {
   position: relative;
 }
-/* the way from this step to the next */
-.sp:not(:last-child)::before {
+/* the line to the next step */
+.step:not(:last-child)::before {
   content: '';
   position: absolute;
   left: 63px;
   top: 27px;
   bottom: -27px;
   width: 6px;
-  background: var(--c);
+  background: var(--colour);
 }
-.sp.w:not(:last-child)::before,
-.sp.x:not(:last-child)::before {
+.step.walk:not(:last-child)::before,
+.step.change:not(:last-child)::before {
   left: 64.5px;
   width: 3px;
-  background: repeating-linear-gradient(#0000 0 4px, var(--mute) 4px 7px);
+  background: repeating-linear-gradient(#0000 0 4px, var(--muted) 4px 7px);
   opacity: 0.7;
 }
-.sp.r {
-  --c: var(--blue);
+.step.road {
+  --colour: var(--blue);
 }
-.sr {
+.step-row {
   display: grid;
   grid-template-columns: 42px 28px 1fr auto 16px;
   align-items: center;
@@ -150,7 +148,7 @@
   padding: 6px 0;
   position: relative;
 }
-button.sr::after {
+button.step-row::after {
   content: '';
   position: absolute;
   inset: 1px -8px;
@@ -158,14 +156,16 @@ button.sr::after {
   background: var(--ink);
   opacity: 0;
 }
-button.sr:hover::after {
-  opacity: 0.05;
+@media (hover: hover) {
+  button.step-row:hover::after {
+    opacity: 0.05;
+  }
 }
-.sr > .t {
+.step-row > .step-time {
   font-weight: 500;
   text-align: right;
 }
-.mk {
+.step-icon {
   display: grid;
   place-items: center;
   width: 28px;
@@ -174,167 +174,167 @@ button.sr:hover::after {
   background: var(--soft);
   position: relative;
 }
-.mk svg.i {
+.step-icon svg.icon {
   width: 18px;
   height: 18px;
 }
-.sr .bg {
+.step-row .badge {
   position: relative;
 }
-.sp.e .mk {
+.step.end .step-icon {
   background: var(--ink);
-  color: var(--bg);
+  color: var(--background);
 }
-.sr .tx b,
-.sr .tx small {
+.step-row .step-text b,
+.step-row .step-text small {
   display: block;
   line-height: 1.28;
 }
-.sr > svg.i {
+.step-row > svg.icon {
+  grid-column: 5;
   width: 16px;
   height: 16px;
-  color: var(--mute);
+  color: var(--muted);
   transition: transform 0.2s;
 }
-.sr[aria-expanded='true'] > svg.i {
+.step-row[aria-expanded='true'] > svg.icon {
   transform: rotate(180deg);
 }
-/* a warning under a step: the gate may be shut */
-.gn {
+.gate-note {
   margin: -3px 0 9px 90px;
   font-size: 14px;
   font-weight: 500;
   line-height: 1.3;
 }
-/* what to look for: the platform or the exit */
-.pf,
-.xt {
+.platform-mark,
+.exit-mark {
   display: grid;
   justify-items: center;
   font-weight: 700;
   font-size: 19px;
   line-height: 1.1;
 }
-.pf small,
-.xt small {
+.platform-mark small,
+.exit-mark small {
   font-weight: 500;
   font-size: 12px;
   line-height: 1.2;
 }
-.xt .eb {
+.exit-mark .letter-box {
   min-width: 26px;
   height: 25px;
   font-size: 15px;
   border-radius: 7px;
 }
-.in {
+.step-details {
   padding: 2px 0 14px 90px;
 }
-.in > * + * {
+.step-details > * + * {
   margin-top: 9px;
 }
-.in p {
+.step-details p {
   font-size: 15px;
-  color: var(--mute);
+  color: var(--muted);
   line-height: 1.38;
 }
-.in p b {
+.step-details p b {
   color: var(--ink);
 }
-.in .xl {
+.step-details .exit-list {
   margin-left: -10px;
 }
-.st {
+.stops {
   list-style: none;
   margin: 0;
   padding: 0;
   font-size: 15px;
 }
-.st li {
+.stops li {
   display: flex;
   justify-content: space-between;
   gap: 10px;
   padding: 3px 0;
 }
-.st button:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  .stops button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
-.st .n {
-  color: var(--mute);
+.stops .digits {
+  color: var(--muted);
 }
-.bs.sk {
+.buttons.sticky {
   position: sticky;
   bottom: -20px;
-  background: linear-gradient(#0000, var(--bg) 22px);
+  background: linear-gradient(#0000, var(--background) 22px);
   padding: 24px 0 20px;
   margin: 0 0 -20px !important;
   z-index: 1;
 }
-.row.wy > .n {
+.row.way > .digits {
   flex: none !important;
   text-align: right;
 }
-#others h3 {
+#other-ways h3 {
   margin-bottom: 4px;
 }
-/* platforms at a change */
-.px {
+.platforms {
   display: block;
   width: 100%;
   max-width: 264px;
   overflow: visible;
 }
-.px .pl {
+.platforms .platform {
   fill: var(--soft);
 }
-.px .fr {
-  fill: var(--bg);
+.platforms .from {
+  fill: var(--background);
   stroke: var(--ink);
   stroke-width: 2;
 }
-.px .to {
+.platforms .to {
   fill: var(--ink);
 }
-.px .no,
-.px .le {
+.platforms .number,
+.platforms .line-letter {
   font-size: 16px;
   font-weight: 600;
   text-anchor: middle;
   fill: var(--ink);
 }
-.px .le {
+.platforms .line-letter {
   font-size: 13px;
   font-weight: 700;
 }
-.px .no.in {
-  fill: var(--bg);
+.platforms .number.on-dark {
+  fill: var(--background);
 }
-.px .no.of {
-  fill: var(--mute);
+.platforms .number.other {
+  fill: var(--muted);
 }
-.px .tk {
+.platforms .caption {
   font-weight: 600;
   font-size: 13px;
   text-anchor: middle;
   fill: var(--ink);
 }
-.px .ar {
+.platforms .track-arrow {
   fill: none;
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.px .go {
+.platforms .way {
   fill: none;
   stroke: var(--ink);
   stroke-width: 2.4;
   stroke-dasharray: 4 3.6;
-  marker-end: url(#ah);
+  marker-end: url(#arrow-head);
 }
-.px .go.s {
+.platforms .way.straight {
   stroke-dasharray: none;
 }
-.px .hd {
+.platforms .arrow-head {
   fill: var(--ink);
 }

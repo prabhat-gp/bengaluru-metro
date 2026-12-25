@@ -1,28 +1,28 @@
-/* colours, type and the small parts used everywhere */
+/* Colours, type and the small parts used everywhere */
 :root {
-  --bg: #fff;
+  --background: #fff;
   --ink: #15181d;
-  --mute: #5a606a;
-  --line: #e4e6ea;
+  --muted: #5a606a;
+  --divider: #e4e6ea;
   --soft: #f1f2f5;
-  --btn: #15181d;
-  --bink: #fff;
-  --sign: #15181d; /* station signs: dark, with white letters */
+  --button: #15181d;
+  --on-button: #fff;
+  --sign: #15181d; /* dark like the signs in a station */
   --blue: #2f7df6;
-  --sh: 0 6px 28px #0b123030, 0 1px 3px #0b12302b;
-  --sheet: 0px; /* how much of the bottom of a phone the panel covers */
+  --shadow: 0 6px 28px #0b123030, 0 1px 3px #0b12302b;
+  --sheet: 0px; /* how much of a phone screen the panel covers, set by ui/sheet.js */
   color-scheme: light;
 }
 body.dark {
-  --bg: #161a21;
+  --background: #161a21;
   --ink: #f4f5f7;
-  --mute: #a7aeba;
-  --line: #2c323d;
+  --muted: #a7aeba;
+  --divider: #2c323d;
   --soft: #232933;
-  --btn: #fff;
-  --bink: #12151a;
+  --button: #fff;
+  --on-button: #12151a;
   --sign: #262d39;
-  --sh: 0 8px 30px #0007;
+  --shadow: 0 8px 30px #0007;
   color-scheme: dark;
 }
 * {
@@ -93,22 +93,22 @@ a {
   text-underline-offset: 3px;
 }
 small,
-.m {
-  color: var(--mute);
+.quiet {
+  color: var(--muted);
   font-size: 14.5px;
 }
-.n {
+.digits {
   font-variant-numeric: tabular-nums;
 }
 [hidden] {
   display: none !important;
 }
 .card {
-  background: var(--bg);
+  background: var(--background);
   border-radius: 18px;
-  box-shadow: var(--sh);
+  box-shadow: var(--shadow);
 }
-svg.i {
+svg.icon {
   width: 20px;
   height: 20px;
   fill: none;
@@ -118,39 +118,37 @@ svg.i {
   stroke-linejoin: round;
   flex: none;
 }
-/* a line: its colour and its letter */
-.bg {
+.badge {
   display: inline-grid;
   place-items: center;
   min-width: 22px;
   height: 22px;
   padding: 0 5px;
   border-radius: 6px;
-  background: var(--c);
-  color: var(--i);
+  background: var(--colour);
+  color: var(--on-colour);
   font:
     700 13px/1 'Anek Latin Variable',
     sans-serif;
   flex: none;
 }
-.bg.l {
+.badge.large {
   min-width: 28px;
   height: 28px;
   border-radius: 8px;
   font-size: 16px;
 }
-.ds {
+.badges {
   display: flex;
   gap: 3px;
   min-width: 28px;
   justify-content: center;
   flex: none;
 }
-.ds svg {
-  color: var(--mute);
+.badges svg {
+  color: var(--muted);
 }
-/* the letter of an exit */
-.eb {
+.letter-box {
   display: inline-grid;
   place-items: center;
   min-width: 30px;
@@ -158,13 +156,13 @@ svg.i {
   padding: 0 6px;
   border-radius: 8px;
   background: var(--ink);
-  color: var(--bg);
+  color: var(--background);
   font-weight: 700;
   font-size: 16px;
   line-height: 1;
   flex: none;
 }
-.eb svg.i {
+.letter-box svg.icon {
   width: 17px;
   height: 17px;
 }
@@ -173,8 +171,8 @@ svg.i {
   align-items: center;
   justify-content: center;
   gap: 9px;
-  background: var(--btn);
-  color: var(--bink);
+  background: var(--button);
+  color: var(--on-button);
   border-radius: 12px;
   padding: 12px 16px;
   font-weight: 600;
@@ -182,18 +180,22 @@ svg.i {
   flex: 1;
   text-align: center;
 }
-.btn:hover {
-  opacity: 0.9;
+@media (hover: hover) {
+  .btn:hover {
+    opacity: 0.9;
+  }
 }
-.btn.o {
+.btn.secondary {
   background: var(--soft);
   color: var(--ink);
 }
-.btn.o:hover {
-  background: var(--line);
-  opacity: 1;
+@media (hover: hover) {
+  .btn.secondary:hover {
+    background: var(--divider);
+    opacity: 1;
+  }
 }
-.bs {
+.buttons {
   display: flex;
   gap: 10px;
 }
@@ -207,20 +209,22 @@ svg.i {
   font-weight: 500;
   line-height: 1.3;
 }
-.chip:hover {
-  background: var(--line);
+@media (hover: hover) {
+  .chip:hover {
+    background: var(--divider);
+  }
 }
-.chip svg.i {
+.chip svg.icon {
   width: 17px;
   height: 17px;
-  color: var(--mute);
+  color: var(--muted);
 }
 .chips {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
 }
-.lt {
+.text-button {
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -230,20 +234,19 @@ svg.i {
   border-radius: 12px;
   padding: 12px 14px;
 }
-/* a few choices, one of them on */
-.sg {
+.choice {
   display: flex;
   background: var(--soft);
   border-radius: 12px;
   padding: 4px;
   gap: 2px;
 }
-.sg.col {
+.choice.column {
   flex-direction: column;
   background: none;
   padding: 0;
 }
-.sg button {
+.choice button {
   flex: 1;
   border-radius: 9px;
   padding: 8px 6px;
@@ -251,18 +254,20 @@ svg.i {
   font-weight: 500;
   line-height: 1.3;
 }
-.sg.col button {
+.choice.column button {
   padding: 11px 14px;
   text-align: left;
   font-size: 17px;
 }
-.sg button:hover {
-  background: var(--line);
+@media (hover: hover) {
+  .choice button:hover {
+    background: var(--divider);
+  }
 }
-.sg button[aria-pressed='true'],
+.choice button[aria-pressed='true'],
 .times button[aria-pressed='true'] {
-  background: var(--btn);
-  color: var(--bink);
+  background: var(--button);
+  color: var(--on-button);
 }
 .list {
   display: grid;
@@ -276,14 +281,18 @@ svg.i {
   border-radius: 12px;
   width: 100%;
 }
-.row:hover,
 .row[aria-selected='true'] {
   background: var(--soft);
 }
-.row.no:hover {
-  background: none;
+@media (hover: hover) {
+  .row:hover {
+    background: var(--soft);
+  }
+  .row.static:hover {
+    background: none;
+  }
 }
-.row > span:not(.ds, .bg) {
+.row > span:not(.badges, .badge) {
   flex: 1;
 }
 .row b {
@@ -293,29 +302,29 @@ svg.i {
   display: block;
   line-height: 1.3;
 }
-.row > .yr {
+.row > .year {
   flex: none !important;
   font-weight: 500;
 }
-.row > svg.i {
+.row > svg.icon {
   width: 17px;
   height: 17px;
-  color: var(--mute);
+  color: var(--muted);
 }
 dialog {
   border: 0;
   padding: 0;
   border-radius: 20px;
-  background: var(--bg);
+  background: var(--background);
   color: var(--ink);
   width: min(700px, calc(100vw - 32px));
   max-height: min(720px, calc(100dvh - 32px));
-  box-shadow: var(--sh);
+  box-shadow: var(--shadow);
 }
 dialog::backdrop {
   background: #0a0e18a8;
 }
-dialog .in {
+dialog .dialog-body {
   padding: 28px 30px 30px;
   display: grid;
   gap: 22px;
@@ -323,11 +332,63 @@ dialog .in {
 dialog p + p {
   margin-top: 8px;
 }
-dialog h3 {
-  margin-bottom: 4px;
-  font-size: 18px;
+.lead {
+  font-size: 17px;
 }
-.hd2 {
+.facts {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.facts li {
+  display: flex;
+  gap: 14px;
+}
+.facts .icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+}
+.facts p {
+  color: var(--muted);
+}
+.folds {
+  border-top: 1px solid var(--divider);
+}
+.folds details {
+  border-bottom: 1px solid var(--divider);
+}
+.folds summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.folds summary::-webkit-details-marker {
+  display: none;
+}
+.folds summary .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.folds [open] summary .icon {
+  transform: rotate(180deg);
+}
+.folds p {
+  color: var(--muted);
+}
+.folds details > :last-child {
+  padding-bottom: 16px;
+}
+.dialog-head {
   display: flex;
   justify-content: space-between;
   align-items: start;
@@ -337,5 +398,9 @@ dialog h3 {
   * {
     transition: none !important;
     animation: none !important;
+  }
+  /* it fades instead of turning */
+  #locate.waiting svg {
+    opacity: 0.35;
   }
 }
