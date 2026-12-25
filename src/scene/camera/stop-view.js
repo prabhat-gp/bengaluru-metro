@@ -6,6 +6,7 @@ const SLOWEST = 5.5, // the clock goes no faster than this while a train stands
   FARTHEST = 330, // metres
   MOVE_TIME = 1.7, // seconds
   OPEN_ROOF = 84, // metres around the middle
+  ROOF_OPENS = [260, 130], // metres from the train you ride on to the station
   ALONG_PLATFORM = [-16, -8, 0, 8, 16];
 
 /**
@@ -43,7 +44,7 @@ export function makeStopView(world) {
       along = hall ? (track.lengths[hall.middle] - track.stationAt[station]) * direction : 0;
     return isIsland
       ? { camera: put(along + 9, 3.4, 3.95), look: put(along - 2, -3.6, 1.35) }
-      : { camera: put(along + 9, 9.2, 3.95), look: put(along, 3.4, 1.35) };
+      : { camera: put(along + 9, 8.2, 3.7), look: put(along + 1.6, 3, 1.35) };
   };
   // from wherever no building is in the way. middle: the part of the platform to look at, in metres from its middle; along: where to stand
   const lookFrom = (put, middle, along) => {
@@ -97,9 +98,27 @@ export function makeStopView(world) {
     return { ...place, ...best };
   };
 
+  // on a ride the roof is open while the train is there, also when it only passes by
+  const passedStation = () => {
+    const train = rig.following;
+    if (!rig.isRiding || !train || rig.driverView) return null;
+    const { x, y, z } = rig.placeOf(train),
+      { s: stations, l: line } = train.run.pattern,
+      [far, near] = ROOF_OPENS;
+    if (y < -5) return null;
+    const [nearest] = stations
+      .map((station) => platformAt(station, line))
+      .map((platform) => ({ platform, metres: Math.hypot(platform.x - x, platform.z - z) }))
+      .sort((a, b) => a.metres - b.metres);
+    const open = smoother(clamp((far - nearest.metres) / (far - near)));
+    return open && nearest.platform.y > -5 ? { x: nearest.platform.x, z: nearest.platform.z, open } : null;
+  };
   const setRoof = () => {
+    const passed = passedStation(),
+      open = stop && !stop.isBelow ? smoother(Math.min(1, share * 1.25)) : 0;
     if (pickedRoof) openRoof.value.set(...pickedRoof);
-    else if (stop && !stop.isBelow) openRoof.value.set(stop.x, stop.z, OPEN_ROOF * smoother(Math.min(1, share * 1.25)));
+    else if (passed && passed.open >= open) openRoof.value.set(passed.x, passed.z, OPEN_ROOF * passed.open);
+    else if (open) openRoof.value.set(stop.x, stop.z, OPEN_ROOF * open);
     else openRoof.value.set(0, 0, 0);
   };
   return {

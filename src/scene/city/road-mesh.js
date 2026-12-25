@@ -49,5 +49,33 @@ export const makeRoads = (roads) => {
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   return geometry;
 };
+const LAMP_EVERY = 34; // as in road.frag.glsl
+/** Where the lamps stand along the main roads: [x, z, direction x, direction z] towards the middle of the road */
+export const lampsOf = (roads) => {
+  const lamps = [];
+  for (const { points: p, rank, halfWidth, length } of roads) {
+    if (rank >= SMALL - 1 || length < 60) continue;
+    let along = 0,
+      next = LAMP_EVERY / 2,
+      side = 1;
+    for (let k = 2; k < p.length; k += 2) {
+      const [dx, dz] = [p[k] - p[k - 2], p[k + 1] - p[k - 1]],
+        step = Math.hypot(dx, dz) || 1;
+      for (; next < along + step; next += LAMP_EVERY) {
+        const share = (next - along) / step,
+          [ux, uz] = [dx / step, dz / step];
+        side = -side;
+        lamps.push([
+          p[k - 2] + dx * share - uz * side * (halfWidth - 0.7),
+          p[k - 1] + dz * share + ux * side * (halfWidth - 0.7),
+          uz * side,
+          -ux * side,
+        ]);
+      }
+      along += step;
+    }
+  }
+  return lamps;
+};
 /** Long and wide enough for cars */
 export const hasTraffic = ({ rank, length }) => length > (rank < SMALL ? 45 : 90) && rank <= SMALL;

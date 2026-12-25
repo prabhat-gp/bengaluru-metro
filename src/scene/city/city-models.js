@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { floats } from '../geometry.js';
+import { ORDER } from '../measures.js';
 import { makeRoads } from './road-mesh.js';
 import roadVertex from '../shaders/road.vert.glsl?raw';
 import roadFragment from '../shaders/road.frag.glsl?raw';
@@ -7,11 +8,14 @@ import buildingSize from '../shaders/building-size.glsl?raw';
 import buildingVertex from '../shaders/building.vert.glsl?raw';
 import buildingFragment from '../shaders/building.frag.glsl?raw';
 import buildingShadowVertex from '../shaders/building-shadow.vert.glsl?raw';
+import footVertex from '../shaders/building-foot.vert.glsl?raw';
+import footFragment from '../shaders/building-foot.frag.glsl?raw';
 import onRoofVertex from '../shaders/on-roof.vert.glsl?raw';
 import onRoofFragment from '../shaders/on-roof.frag.glsl?raw';
 import treeSize from '../shaders/tree-size.glsl?raw';
 import treeVertex from '../shaders/tree.vert.glsl?raw';
 import treeFragment from '../shaders/tree.frag.glsl?raw';
+import treeDepthFragment from '../shaders/tree-depth.frag.glsl?raw';
 import treeShadowVertex from '../shaders/tree-shadow.vert.glsl?raw';
 import treeShadowFragment from '../shaders/tree-shadow.frag.glsl?raw';
 
@@ -45,24 +49,46 @@ const shadowOutline = makeGeometry(
   [-1, -1, 0, 1, -1, 0, 1, -1, 1, 1, 1, 1, -1, 1, 1, -1, 1, 0],
   [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5],
 );
+const around = makeGeometry([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], [0, 1, 2, 0, 2, 3]);
 const upright = makeGeometry([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], [0, 1, 2, 0, 2, 3]);
 
+// one metre in every direction: four slopes and a ridge
+const makeHipRoof = () => {
+  const [a, b, c, d] = [
+      [-0.5, 0, 0.5],
+      [0.5, 0, 0.5],
+      [0.5, 0, -0.5],
+      [-0.5, 0, -0.5],
+    ],
+    [left, right] = [
+      [-0.24, 1, 0],
+      [0.24, 1, 0],
+    ],
+    roof = new THREE.BufferGeometry();
+  roof.setAttribute(
+    'position',
+    floats([a, b, right, a, right, left, b, c, right, c, d, left, c, left, right, d, a, left].flat(), 3),
+  );
+  roof.computeVertexNormals();
+  return roof;
+};
 // numbered as in on-roof.vert.glsl
 const makeOnRoof = () => {
   const block = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
     isBottom = (i) => i >= 18 && i < 24;
   block.setIndex([...block.index.array].filter((_, i) => !isBottom(i)));
-  const [stairRoom, waterTank, solarPanels, machines] = [0, 1, 2, 3],
+  const [stairRoom, waterTank, solarPanels, machines, tiledRoof] = [0, 1, 2, 3, 4],
     parts = [
       [stairRoom, block],
       [waterTank, new THREE.CylinderGeometry(0.62, 0.66, 1.3, 7, 1, true).translate(0, 0.65, 0)],
       [waterTank, new THREE.CircleGeometry(0.62, 7).rotateX(-Math.PI / 2).translate(0, 1.3, 0)],
       ...[-2.5, 0, 2.5].map((z) => [solarPanels, new THREE.PlaneGeometry(6, 1.7).rotateX(-1.25).translate(0, 0.75, z)]),
+      [tiledRoof, makeHipRoof()],
       ...[-1.6, 1.6].map((x) => [machines, block.clone().scale(2.2, 1.5, 1.5).translate(x, 0, 0)]),
     ],
     [positions, normals, things] = [[], [], []];
   for (const [thing, part] of parts) {
-    const { position, normal } = part.toNonIndexed().attributes;
+    const { position, normal } = (part.index ? part.toNonIndexed() : part).attributes;
     positions.push(...position.array);
     normals.push(...normal.array);
     for (let i = 0; i < position.count; i++) things.push(thing);
@@ -73,7 +99,7 @@ const makeOnRoof = () => {
 };
 
 /** The models of the city. Each is drawn many times, from a few numbers for every building or tree */
-export function makeCityModels({ textures, makeMaterial, makeShadowMaterial, addMesh, groundPaint }) {
+export function makeCityModels({ textures, makeMaterial, makeShadowMaterial, addMesh, onGround, throwShadow }) {
   const onRoof = makeOnRoof(),
     side = THREE.DoubleSide;
   const detailed = new THREE.DataTexture(new Uint8Array(SQUARES_X * SQUARES_Z), SQUARES_X, SQUARES_Z, THREE.RedFormat);
@@ -91,19 +117,17 @@ export function makeCityModels({ textures, makeMaterial, makeShadowMaterial, add
   const near = makeBuildingMaterials(),
     far = makeBuildingMaterials(farDefines, { uDetailed }),
     onRoofMaterial = makeMaterial(buildingSize + onRoofVertex, onRoofFragment, { side }),
-    roadMaterial = makeMaterial(roadVertex, roadFragment, groundPaint),
-    treeMaterial = makeMaterial(
-      treeSize + treeVertex,
-      treeFragment,
-      { side, defines: TREES },
-      { uTrees: { value: textures.trees() } },
-    ),
-    treeShadowMaterial = makeMaterial(treeSize + treeShadowVertex, treeShadowFragment, {
-      ...groundPaint,
-      defines: TREES,
-      blendSrc: THREE.ZeroFactor,
-      blendDst: THREE.SrcColorFactor,
-    });
+    roadMaterial = makeMaterial(roadVertex, roadFragment, onGround),
+    darkens = { ...onGround, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor },
+    footMaterial = makeMaterial(buildingSize + footVertex, footFragment, darkens),
+    uTrees = { value: textures.trees() },
+    treeMaterial = makeMaterial(treeSize + treeVertex, treeFragment, { side, defines: TREES }, { uTrees }),
+    treeShadowMaterial = makeMaterial(
+      treeSize + treeShadowVertex,
+      treeShadowFragment,
+      { ...darkens, defines: TREES },
+      { uTrees },
+    );
 
   const addCopies = (model, attributes, material, order) => {
     const geometry = new THREE.InstancedBufferGeometry();
@@ -120,10 +144,15 @@ export function makeCityModels({ textures, makeMaterial, makeShadowMaterial, add
     addBuildings({ places, sizes }, isFar = false) {
       const attributes = { aPlace: perCopy(places, 2), aSize: perCopy(sizes, 4, true) },
         materials = isFar ? far : near;
+      const body = addCopies(threeSides, attributes, materials.body, ORDER.BUILDINGS),
+        shadow = addCopies(shadowOutline, attributes, materials.shadow, 5);
+      if (isFar) return { body, shadow };
+      const foot = addCopies(around, attributes, footMaterial, 4);
       return {
-        body: addCopies(threeSides, attributes, materials.body, 20),
-        shadow: addCopies(shadowOutline, attributes, materials.shadow, 5),
-        onRoof: isFar ? null : addCopies(onRoof, attributes, onRoofMaterial, 21),
+        body: throwShadow(body),
+        shadow,
+        foot,
+        onRoof: throwShadow(addCopies(onRoof, attributes, onRoofMaterial, ORDER.THINGS)),
       };
     },
     /** Only shadows, for buildings that have a model of their own */
@@ -132,7 +161,7 @@ export function makeCityModels({ textures, makeMaterial, makeShadowMaterial, add
     addTrees({ places, looks }) {
       const attributes = { aPlace: perCopy(places, 2), aTree: perCopy(looks, 4, true) };
       return {
-        body: addCopies(upright, attributes, treeMaterial, 22),
+        body: throwShadow(addCopies(upright, attributes, treeMaterial, ORDER.TREES), treeDepthFragment),
         shadow: addCopies(upright, attributes, treeShadowMaterial, 6),
       };
     },

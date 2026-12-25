@@ -120,6 +120,7 @@ const popupHtml = () => {
       ['day', t('Day')],
       ['dusk', t('Sunset')],
       ['night', t('Night')],
+      ['rain', t('Rain')],
     ];
   const slider =
     `<input id="time-slider" type="range" min="0" max="1435" step="5" value="${Math.round(time / 300) * 5}"` +

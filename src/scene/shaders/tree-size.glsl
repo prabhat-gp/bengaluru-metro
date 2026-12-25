@@ -19,3 +19,8 @@ float widthOfTree(float kind) {
   if (kind == BUSH) return 1.7;
   return 1.08;
 }
+// where a point of a tree is in the picture of all eight, which has two rows of four
+vec2 pictureOf(float number, float x, float y) {
+  float row = number > 3.5 ? 0.0 : 1.0;
+  return vec2((x + mod(number, 4.0)) * 0.25, (y + row) * 0.5);
+}

@@ -50,9 +50,9 @@ src/
   i18n/          Kannada and Hindi; the English text is the key
   styles/        phone.css holds what is different on a phone
   sw.js          keeps the site for use without network
-public/data/     timetable, map and city
+public/data/     timetable, map, city and the model of the trains
 tests/
-tools/           makes the files in public/data
+tools/           makes the files in public/data, and the trees and clouds
 ```
 
 ## Links

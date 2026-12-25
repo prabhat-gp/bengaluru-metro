@@ -10,5 +10,5 @@ void main() {
     return;
   }
   vec3 lamps = vColour * vec3(1.0, 0.88, 0.68) * uNight * (0.55 + 0.45 * max(n.y, 0.0));
-  gl_FragColor = vec4(finish(lit(vColour, n, 0.95, 1.0) + lamps, vWorld), 1.0);
+  gl_FragColor = vec4(finish(lit(vColour, n, 0.95, sunOn(vWorld, n)) + lamps, vWorld), 1.0);
 }

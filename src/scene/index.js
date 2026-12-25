@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { clamp, smooth } from './math.js';
 import { makeCore } from './core.js';
 import { makeLight } from './light.js';
+import { makeShadows } from './shadows.js';
+import { makeGlows } from './glows.js';
+import { makeRain } from './rain.js';
 import { makeSolids } from './solids.js';
 import { makeGround } from './city/ground.js';
 import { makeTrackShapes } from './metro/track-shape.js';
@@ -41,7 +44,7 @@ const makeScreens = ({ makeMaterial, addMesh, groundPaint }) => {
     return mesh;
   };
   const uOpacity = { value: 0 };
-  return { blackout: add(blackoutFragment, 999, { uOpacity }), uOpacity, backdrop: add(backdropFragment, -20) };
+  return { blackout: add(blackoutFragment, 999, { uOpacity }), uOpacity, backdrop: add(backdropFragment, -100) };
 };
 
 /**
@@ -72,7 +75,10 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
   Object.assign(world, { fileUrl, clock, view, rig, shown, on });
 
   // each part adds to the world what the ones after it need
-  const light = makeLight(world);
+  const light = makeLight(world),
+    shadows = makeShadows(world),
+    glows = makeGlows(world),
+    rain = makeRain(world);
   makeSolids(world);
   const ground = makeGround(world);
   makeTrackShapes(world);
@@ -120,11 +126,12 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     trains.update();
     light.update(dt, clock);
     const isBelow = rig.update(now, dt);
+    glows.clear();
     light.drawSky();
     city.draw(now, dt); // also while below, so the city is there on the way out
     if (isBelow) rig.rideBelow();
     uniforms.uCutaway.value.set(view.x, view.z, isBelow && rig.cutaway ? 1 : 0, renderer.domElement.height);
-    uniforms.uHazeDensity.value = 1 / Math.max(1, view.d / 3600);
+    uniforms.uHazeDensity.value = (1 + 3.5 * uniforms.uRain.value) / Math.max(1, view.d / 3600);
     pixelSize.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / screen.height;
     softness.value = smooth(clamp((view.d - 5000) / 16000));
 
@@ -135,6 +142,8 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
       stations.draw(now);
     }
     trains.draw(isBelow);
+    glows.show();
+    rain.draw();
     people.update();
     overlay.draw(dt);
     title.draw(dt);
@@ -142,13 +151,14 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     labelBox.classList.toggle('night', uniforms.uNight.value > 0.45 || (isBelow && !rig.cutaway));
     labels.draw(now, isBelow);
     backdrop.visible = isBelow && rig.cutaway;
-    uOpacity.value = 1 - Math.abs(2 * rig.depth - 1);
+    uOpacity.value = Math.max(rig.darkness, 1 - Math.abs(2 * rig.depth - 1));
     blackout.visible = uOpacity.value > 0.004;
     camera.layers.set(isBelow ? BELOW : 0);
 
     if (isOnlyPrepared) return;
     warm.drawWaiting();
     renderer.info.reset();
+    if (!isBelow) shadows.draw(dt);
     renderer.clear();
     renderer.render(scene, camera);
     on.frame?.(now);
@@ -156,6 +166,7 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
   const warm = makeWarm(world),
     loop = makeLoop(world, drawFrame);
   light.update(1, clock);
+  if (import.meta.env.DEV) globalThis.metroWorld = Object.assign(world, { cost: loop.cost, shadows });
 
   return {
     view,
@@ -163,11 +174,11 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     on,
     district: world.district,
 
-    /** Before start(): makes the first picture ready without holding up the page */
-    async ready() {
+    /** Before start(): makes the first picture ready without holding up the page. until: see warm.js */
+    async ready(until) {
       world.resize();
       drawFrame(performance.now(), 0.03, true);
-      await warm.warmFirst();
+      await warm.warmFirst(until);
     },
     warm: warm.warmOthers,
     start: loop.start,
@@ -195,6 +206,10 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     set driverView(isOn) {
       rig.driverView = isOn;
     },
+    /** On a ride the camera looks where the train goes */
+    set isRiding(isOn) {
+      rig.isRiding = isOn;
+    },
     /** Looks into an underground station */
     get cutaway() {
       return rig.cutaway;
@@ -221,9 +236,9 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     set releaseOnDrag(isOn) {
       world.releaseOnDrag = isOn;
     },
-    /** The view turns slowly around a followed train */
-    set slowTurn(isOn) {
-      world.slowTurn = isOn;
+    /** While nobody touches the map, a followed train is filmed from one side after the other */
+    set isFilming(isOn) {
+      world.isFilming = isOn;
     },
 
     setRoute: overlay.setRoute,
@@ -277,7 +292,7 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
       Object.assign(clock, { live: true, speed: 1 });
       trains.forget();
     },
-    /** 'auto', or a light that was picked: 'day', 'dusk', 'night' */
+    /** 'auto', or a light that was picked: 'day', 'dusk', 'night', 'rain' */
     get mode() {
       return light.mode;
     },

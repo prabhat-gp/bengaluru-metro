@@ -1,10 +1,12 @@
 import { clamp } from '../math.js';
+import { ORDER } from '../measures.js';
 import { SQUARE, readBuildings, readFarBuildings, readRoads, readTrees } from './city-format.js';
 import { makeCityLoader } from './city-loader.js';
 import { makeCityModels } from './city-models.js';
 import { makeSight } from './sight.js';
 import { makeTraffic } from './traffic.js';
-import { hasTraffic } from './road-mesh.js';
+import { hasTraffic, lampsOf } from './road-mesh.js';
+import { makeStreetLamps } from './street-lamps.js';
 import { SHADOWS, isTaken } from './landmarks/places.js';
 
 const FAR_SQUARE = 4000, // metres
@@ -12,11 +14,12 @@ const FAR_SQUARE = 4000, // metres
   // metres from which things are to be seen
   FAR_BUILDINGS = 42000,
   FAR_SHADOWS = 7000,
-  SHADOWS_OF_HOUSES = 4200,
+  SHADOWS_OF_HOUSES = 3600,
   ON_ROOFS = 650,
   TREES = 5200,
-  TREE_SHADOWS = 2200,
-  ROADS = 4600;
+  TREE_SHADOWS = 900,
+  ROADS = 4600,
+  LAMPS = 900;
 
 /**
  * The city around the metro: streets, buildings and trees. The large buildings of the whole city are always there. All the others are
@@ -25,6 +28,7 @@ const FAR_SQUARE = 4000, // metres
 export function makeCity(world) {
   const { data, quality, scene, camera, focus, frustum, sphere, uniforms, view, rig } = world,
     models = makeCityModels(world),
+    streetLamps = makeStreetLamps(world),
     squares = new Map(), // 'i,j' → a square of 1 km
     show = (mesh, count) => {
       mesh.visible = count > 0;
@@ -42,14 +46,14 @@ export function makeCity(world) {
       square = { i, j, x: (i + 0.5) * SQUARE, z: (j + 0.5) * SQUARE, meshes: [], streets: [] };
     if (packed.buildings.length) {
       const buildings = readBuildings(packed, isTaken),
-        { body, shadow, onRoof } = models.addBuildings(buildings);
-      square.buildings = { ...buildings, body, shadow, onRoof };
-      square.meshes.push(body, shadow, onRoof);
+        { body, shadow, foot, onRoof } = models.addBuildings(buildings);
+      square.buildings = { ...buildings, body, shadow, foot, onRoof };
+      square.meshes.push(body, shadow, foot, onRoof);
     }
     if (packed.trees.length) {
       const trees = readTrees(packed),
         { body, shadow } = models.addTrees(trees);
-      square.trees = { count: trees.count, body, shadow };
+      square.trees = { ...trees, body, shadow };
       square.meshes.push(body, shadow);
     }
     if (packed.roads.length) {
@@ -57,7 +61,13 @@ export function makeCity(world) {
       square.roads = models.addRoads(roads);
       square.streets = roads.filter(hasTraffic);
       square.meshes.push(square.roads);
+      const lamps = lampsOf(roads);
+      if (lamps.length) {
+        square.lamps = { places: lamps, body: streetLamps.add(lamps) };
+        square.meshes.push(square.lamps.body);
+      }
     }
+    for (const { userData } of square.meshes) userData.near = { x: square.x, z: square.z, radius: SQUARE * 0.75 }; // for their shadows
     squares.set(`${i},${j}`, square);
     models.markSquare(i, j, true);
     return square;
@@ -109,7 +119,7 @@ export function makeCity(world) {
     let buildings = quality.buildings,
       trees = uniforms.uMap.value < 0.94 ? quality.trees : 0, // the drawn map shows parks and woods, not trees
       roofs = quality.roofs;
-    for (const { away, buildings: houses, trees: wood, roads } of inSight) {
+    for (const [rank, { away, buildings: houses, trees: wood, roads, lamps }] of inSight.entries()) {
       if (houses) {
         const share = away < 700 ? 1 : Math.max(0.05, (700 / away) ** 1.25),
           shown = Math.max(Math.min(buildings, Math.ceil(houses.count * share)), Math.ceil(houses.count * 0.02)),
@@ -117,17 +127,24 @@ export function makeCity(world) {
         buildings -= shown;
         roofs -= withThings;
         show(houses.body, shown);
+        houses.body.renderOrder = ORDER.BUILDINGS + rank / 1000; // the nearest first: they hide much of the others
         show(houses.shadow, hasShadows && away < SHADOWS_OF_HOUSES ? shown : 0);
         show(houses.onRoof, withThings);
+        show(houses.foot, withThings);
       }
       if (wood) {
         const share = away < 600 ? 1 : Math.min(1, 600 / away),
           shown = away < TREES ? Math.min(trees, Math.ceil(wood.count * share)) : 0;
         trees -= shown;
         show(wood.body, shown);
+        wood.body.renderOrder = ORDER.TREES + rank / 1000;
         show(wood.shadow, hasShadows && away < TREE_SHADOWS ? shown : 0);
       }
       if (roads) roads.visible = away < ROADS;
+      if (lamps) {
+        lamps.body.visible = away < LAMPS && !quality.isSimple;
+        if (lamps.body.visible) streetLamps.glow(lamps.places);
+      }
     }
   };
 
@@ -144,6 +161,11 @@ export function makeCity(world) {
     drawNear(hasShadows);
     drawTraffic(dt);
   };
-  const { blocked, sight } = makeSight((i, j) => squares.get(`${i},${j}`)?.buildings);
-  return { draw, blocked, sight, loadAround: loader.loadAround, build: loader.build, isLoading: loader.isLoading };
+  return {
+    draw,
+    ...makeSight((i, j) => squares.get(`${i},${j}`)),
+    loadAround: loader.loadAround,
+    build: loader.build,
+    isLoading: loader.isLoading,
+  };
 }

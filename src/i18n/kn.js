@@ -351,6 +351,7 @@ export default {
     Light: 'ಬೆಳಕು',
     Real: 'ನಿಜವಾದ',
     Sunset: 'ಸೂರ್ಯಾಸ್ತ',
+    Rain: 'ಮಳೆ',
     Night: 'ರಾತ್ರಿ',
     'The real light comes back by itself after 2 minutes.': '2 ನಿಮಿಷಗಳ ನಂತರ ನಿಜವಾದ ಬೆಳಕು ತಾನಾಗಿಯೇ ಬರುತ್ತದೆ.',
     // the page itself

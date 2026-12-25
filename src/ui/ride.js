@@ -40,7 +40,14 @@ export const lookRide = (ms) => {
   if (stage == 'change') return lookChange(trip.legs[legIndex], trip.legs[legIndex + 1], ms);
   if (stage != 'go') return lookWalk(stage == 'in' ? 'access' : 'egress', ms);
   if (!scene.following) scene.follow(currentTrain(ride));
-  scene.goTo({ d: isPhone() ? 120 : 92, p: 0.25, a: 0.5 }, reducedMotion ? 1 : ms);
+  scene.isRiding = true;
+  // from a side where no house is in the way, now and over the next seconds
+  const { d, p, a } = scene.bestView(scene.following, {
+    distances: isPhone() ? [140, 170] : [100, 120],
+    tilts: [0.2, 0.3, 0.42, 0.56],
+    seconds: ride.speed > FAST / 2 ? [0.1, 0.6, 1.2] : [1, 5],
+  });
+  scene.goTo({ d, p, a }, reducedMotion ? 1 : ms);
 };
 const startLeg = (index) => {
   const { ride } = state,
@@ -160,6 +167,7 @@ export const endRide = (keepView) => {
   state.ride = null;
   $('ride').hidden = true;
   scene.unfollow();
+  scene.isRiding = false;
   scene.openRoof(null);
   scene.cutaway = false;
   scene.driverView = false;

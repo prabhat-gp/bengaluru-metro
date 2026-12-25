@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { floats } from '../geometry.js';
+import { ORDER } from '../measures.js';
 import { WALL } from './tunnel-model.js';
 import signVertex from '../shaders/sign.vert.glsl?raw';
 import signFragment from '../shaders/sign.frag.glsl?raw';
@@ -69,7 +70,7 @@ export function makeNameBoards(world, platforms) {
         [signVertex, signFragment],
         {},
         { uPlace: { value: new THREE.Vector4() }, uDirection: { value: new THREE.Vector4() } },
-        24,
+        ORDER.BOARDS,
       ),
     );
   const share = makeBoards(world, boards, ({ uniforms }, { x, y, z, dirX, dirZ }) => {

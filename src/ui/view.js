@@ -99,7 +99,7 @@ const updateScene = (view, sameTrip) => {
   scene.futureYear = view == 'future' ? state.futureYear : view == 'line' ? network.fut[state.futureIndex].year : 0;
   scene.showPlan(view == 'future' || view == 'line', view == 'line' ? state.futureIndex : null);
   scene.releaseOnDrag = view == 'home';
-  scene.slowTurn = view == 'home' && !reducedMotion;
+  scene.isFilming = view == 'home' && !reducedMotion;
   if (view == 'ride') return;
   scene.cutaway = view == 'station' && exitKey === null && scene.isUnderground(stationIndex);
   if (view == 'trip') {

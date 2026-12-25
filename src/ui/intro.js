@@ -8,6 +8,7 @@ import { layout } from './sheet.js';
 
 // milliseconds since the page was opened
 const SOONEST_VIEW = 2000,
+  LATEST_VIEW = 4000, // without the city the app comes then, with the picture behind it
   LATEST_END = 4900,
   ALL_DONE = 6000;
 const IN_THE_CITY = 1700, // milliseconds from the first look at the city until the panel comes
@@ -79,6 +80,7 @@ const isWanted = !reducedMotion && !location.hash,
   sky = skyNow(),
   view = new Image();
 view.alt = '';
+view.fetchPriority = 'high';
 if (isWanted) view.src = PICTURES[sky]; // at once, before the rest is there
 
 /**
@@ -132,7 +134,7 @@ export const playIntro = async () => {
     box.classList.add('behind');
     watch = setInterval(() => state.view != 'home' && end(), 100);
   };
-  const tooLong = setTimeout(() => (intro.isOpen ? end() : wait()), LATEST_END - performance.now()),
+  const tooLong = setTimeout(() => !intro.isOpen && wait(), LATEST_VIEW - performance.now()),
     place = box.querySelector('.title'),
     words = titleWords();
   intro = { end, box, place, words, isOpen: false, isWaiting: false };

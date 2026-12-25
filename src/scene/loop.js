@@ -41,17 +41,20 @@ const makeGovernor = ({ renderer, quality, setLevel, bestLevel, worstLevel, resi
       const budget = 1000 / quality.fps,
         late = gaps.filter((gap) => gap > budget * 1.45).length / gaps.length;
       cost = middleOf(chipTimes) + middleOf(pageTimes) * 0.5;
-      const isTooMuch = timer ? cost > budget * 0.74 || late > 0.5 : late > 0.3,
-        isEasy = (timer ? cost < budget * 0.36 : late < 0.04) && late < 0.15;
+      // only the last level is less sharp: it comes when nothing else helps, and goes as soon as it can
+      const isLast = quality.level == worstLevel,
+        limit = quality.level == worstLevel - 1 ? 1 : 0.76,
+        isTooMuch = timer ? cost > budget * limit || late > 0.5 : late > 0.3,
+        isEasy = (timer ? cost < budget * (isLast ? 0.68 : 0.36) : late < 0.04) && late < 0.15;
       forget();
       if (isTooMuch) {
         easySince = 0;
-        if (quality.level == worstLevel) return;
+        if (isLast) return;
         changeLevel(1, now, 900);
         drops++;
       } else if (isEasy && quality.level > bestLevel) {
         easySince ||= now;
-        if (now - easySince > 9000 * (1 + drops)) changeLevel(-1, now, 1500);
+        if (now - easySince > (isLast ? 4000 : 9000 * (1 + drops))) changeLevel(-1, now, 1500);
       } else easySince = 0;
     },
     /** Draws a frame and measures it. gap: milliseconds since the one before. counts: whether it says something about this device */

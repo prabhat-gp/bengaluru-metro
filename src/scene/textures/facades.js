@@ -278,5 +278,5 @@ export const paintFacades = (size) => {
     paint(painter);
     all.set(painter.pixels(), i * length);
   });
-  return prepare(new THREE.DataArrayTexture(all, size, size, FACADES.length), { anisotropy: size > 256 ? 4 : 2 });
+  return prepare(new THREE.DataArrayTexture(all, size, size, FACADES.length), { anisotropy: size > 256 ? 8 : 2 });
 };
