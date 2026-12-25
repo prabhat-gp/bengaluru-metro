@@ -33,6 +33,10 @@ Then open http://127.0.0.1:5180.
 | `npm run format`  | Formats all files                                                                                                    |
 | `npm run check`   | Formatting, lint, tests and build: run it before you commit                                                          |
 
+## Deploy
+
+A merge to `main` puts the site on https://bangalore-metro.pages.dev: `.github/workflows/deploy.yml` runs the checks, builds the site and uploads it. A failed check stops it, and the site stays as it was. The repository needs two secrets, `CLOUDFLARE_API_TOKEN` (permission: Cloudflare Pages, Edit) and `CLOUDFLARE_ACCOUNT_ID`.
+
 ## Structure
 
 ```
