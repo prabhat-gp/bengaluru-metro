@@ -11,6 +11,7 @@ const TUNNEL = -13, // height of the track
   },
   LOW = { GREEN: 'KGWA' },
   ROUND_BY = 24, // pieces on either side that round a corner, on the map seen from far away
+  SAME_PLACE = 300, // metres: stations of two lines that belong together
   HOLD_BY = 111; // pieces around a station where the rounded line comes back to it
 
 const toPairs = (numbers) => Array.from({ length: numbers.length / 2 }, (_, i) => [numbers[i * 2], numbers[i * 2 + 1]]);
@@ -138,14 +139,10 @@ export function makeTrackShapes(world) {
   };
 
   // From far away the corners are round, as on a printed map. At its ends and where lines meet a line stays where it is
-  const soften = (track) => {
-    const { points, lengths, stationAt, ends } = track,
-      soft = roundCorners(roundCorners(roundCorners(points)));
-    for (const i in stationAt) {
-      const isFixed = planner.stations[i].lines.length > 1 || ends.some((end) => lengths[end] == stationAt[i]);
-      if (!isFixed) continue;
-      const piece = pointAt(track, stationAt[i], {}).index,
-        dx = points[piece][0] - soft[piece][0],
+  const softenLine = (points, fixedPieces) => {
+    const soft = roundCorners(roundCorners(roundCorners(points)));
+    for (const piece of fixedPieces) {
+      const dx = points[piece][0] - soft[piece][0],
         dz = points[piece][1] - soft[piece][1];
       for (let j = Math.max(0, piece - HOLD_BY + 1); j < Math.min(points.length, piece + HOLD_BY); j++) {
         const share = (1 - ((j - piece) / HOLD_BY) ** 2) ** 2;
@@ -153,6 +150,50 @@ export function makeTrackShapes(world) {
       }
     }
     return soft;
+  };
+  const soften = (track) => {
+    const { points, lengths, stationAt, ends } = track,
+      isFixed = (i) => planner.stations[i].lines.length > 1 || ends.some((end) => lengths[end] == stationAt[i]),
+      fixed = Object.keys(stationAt).filter(isFixed);
+    return softenLine(
+      points,
+      fixed.map((i) => pointAt(track, stationAt[i], {}).index),
+    );
+  };
+  /**
+   * A line that is not built yet: its points, the soft ones, and for each station its piece, whether it is an end or on two lines,
+   * and whether another line has a dot there already
+   */
+  const makePlannedTrack = ({ path, st: stations }, index) => {
+    const way = relax(inEqualSteps(toPairs(path), PIECE), 10, mixPoints),
+      pieces = stations.map(([, x, z]) => nearestIndex(way, { x, z })),
+      stationsOf = (lines) => lines.flatMap((line) => line.st.map(([, x, z]) => ({ x, z }))),
+      earlier = stationsOf(network.fut.slice(0, index)),
+      others = [...planner.stations, ...earlier, ...stationsOf(network.fut.slice(index + 1))],
+      // it can start at a station of another line that is not on its own list
+      joined = [way[0], way.at(-1)].flatMap(([x, z]) =>
+        others.filter((other) => Math.hypot(other.x - x, other.z - z) < SAME_PLACE),
+      ),
+      used = [...pieces, ...joined.map((other) => nearestIndex(way, other))],
+      first = Math.min(...used),
+      points = way.slice(first, Math.max(...used) + 1);
+    const stops = stations.map(([, x, z], i) => {
+        const isNear = (other) => Math.hypot(other.x - x, other.z - z) < SAME_PLACE;
+        return {
+          piece: pieces[i] - first,
+          isKey: i == 0 || i == stations.length - 1 || others.some(isNear),
+          isDouble: earlier.some(isNear) || planner.stations.some((other) => other.lines.length > 1 && isNear(other)),
+        };
+      }),
+      keys = stops.filter(({ isKey }) => isKey);
+    return {
+      points,
+      stops,
+      softPoints: softenLine(
+        points,
+        keys.map(({ piece }) => piece),
+      ),
+    };
   };
   /** Moves a point found with pointAt to where it is drawn at the moment */
   const moveToShown = ({ softPoints }, point) => {
@@ -165,6 +206,7 @@ export function makeTrackShapes(world) {
 
   const tracks = Object.fromEntries(Object.keys(network.lines).map((line) => [line, makeTrack(line)]));
   for (const track of Object.values(tracks)) track.softPoints = soften(track);
+  const plannedTracks = network.fut.map(makePlannedTrack);
 
   // network.change lists tracks and platforms as you pass them, left to right. A platform between two tracks of one line lies in the middle,
   // and the tracks move apart around it. Between tracks of two lines it is one platform for both
@@ -189,6 +231,7 @@ export function makeTrackShapes(world) {
 
   Object.assign(world, {
     tracks,
+    plannedTracks,
     pointAt,
     soften: moveToShown,
     islandOffset,

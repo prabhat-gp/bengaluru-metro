@@ -119,7 +119,7 @@ const accessLines = (connection, end) => {
 };
 const futureLine = ({ path, c }) => {
   const { scale } = flatMap;
-  return polyline(pointList(path), `stroke="${c}" stroke-width="${scale * 4}" stroke-dasharray="${scale * 7} ${scale * 6}"`);
+  return polyline(pointList(path), `stroke="${c}" stroke-width="${scale * 5}"`);
 };
 const placeMark = (place, _, all) => {
   const { scale } = flatMap,
@@ -174,6 +174,7 @@ export function drawFlatRoute() {
 export function drawFlatTrains({ day, t: time }) {
   const layer = $('flat-trains');
   if (!layer || scene) return;
+  if (state.view == 'future' || state.view == 'line') return void (layer.innerHTML = '');
   const { scale } = flatMap;
   const trainHtml = ({ run, offset }) => {
     const { pattern, start, line } = run,

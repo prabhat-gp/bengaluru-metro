@@ -177,7 +177,7 @@ export function makeTrains(world) {
     }
     soften(track, here);
     const isHidden = rig.following && view.d < 2000 && !isFollowed && here.y < 0,
-      isCapsule = opacity > 0 && !capsules.isFull() && !isHidden,
+      isCapsule = opacity > 0 && !capsules.isFull() && !isHidden && !shown.isPlan,
       isNear = away < 3600 && here.y < MOUTH == isBelow;
     drawnTrains.push({
       train,

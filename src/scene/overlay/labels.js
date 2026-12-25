@@ -46,7 +46,7 @@ const BESIDE_DOT = [
 /** Names on the map: stations, areas, lakes and parks, which way is north. rank decides who comes first where there is not room for all */
 export function makeLabels(world, labelBox) {
   const { network, planner, data, camera, view, rig, shown, on, screen, toScreen } = world,
-    { platforms, district, isFutureShown, shownPlace } = world,
+    { platforms, district, plannedTracks, isFutureShown, isLeftOutOfPlan, shownPlace, shownPlannedPlace } = world,
     signs = makeSigns(world, labelBox),
     pen = document.createElement('canvas').getContext('2d'),
     names = [];
@@ -93,6 +93,8 @@ export function makeLabels(world, labelBox) {
         isEnd = i == 0 || i == stations.length - 1;
       addName({
         futureLine,
+        futureStation: i,
+        isKey: plannedTracks[futureLine].stops[i].isKey,
         text: () => words.futureStation(name),
         x,
         y: 14,
@@ -146,7 +148,12 @@ export function makeLabels(world, labelBox) {
         (futureLine !== undefined && !isFutureShown(futureLine)) ||
         (name.isSide && view.d < 24000);
     if (isOut) return;
-    const [x, z] = name.station ? shownPlace(name.station.i) : [name.x, name.z],
+    const isPlanned = futureLine !== undefined,
+      [x, z] = name.station
+        ? shownPlace(name.station.i)
+        : isPlanned
+          ? shownPlannedPlace(futureLine, name.futureStation)
+          : [name.x, name.z],
       at = toScreen(x, name.y, z);
     name.isOnScreen = at.isAhead && Math.abs(at.across) < 1.02 && Math.abs(at.up) < 1.02;
     name.screenX = at.x;
@@ -158,6 +165,8 @@ export function makeLabels(world, labelBox) {
     const { rank, station, reach } = name,
       away = Math.hypot(name.x - camera.position.x, name.z - camera.position.z);
     if (reach) return away < view.d * 1.9 ? rank : null;
+    if (name.futureLine !== undefined && name.futureLine === shown.futureLine) return rank + 4;
+    if (isLeftOutOfPlan(station ? rank > 2 : name.isKey)) return null;
     const isMarked = Boolean(station) && shown.marked.has(station.i),
       isListed = Boolean(station) && shown.only !== null;
     if (isListed && !shown.only.has(station.i)) return null;

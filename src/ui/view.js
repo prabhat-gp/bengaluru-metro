@@ -97,6 +97,7 @@ const clearTrip = () => {
 const updateScene = (view, sameTrip) => {
   const { stationIndex, exitKey } = state;
   scene.futureYear = view == 'future' ? state.futureYear : view == 'line' ? network.fut[state.futureIndex].year : 0;
+  scene.showPlan(view == 'future' || view == 'line', view == 'line' ? state.futureIndex : null);
   scene.releaseOnDrag = view == 'home';
   scene.slowTurn = view == 'home' && !reducedMotion;
   if (view == 'ride') return;

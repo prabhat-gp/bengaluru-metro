@@ -21,6 +21,7 @@ const LINE_HEIGHT = 12, // metres above the ground
   ROUTE_HEIGHT = 14,
   VEIL = 0.62, // how much of the city fades behind a route
   MOST_MARKS = 220,
+  PLAN_DETAILS_FROM = 22000, // metres away: closer than this every station of the plans has its dot
   DARK = [0.07, 0.08, 0.11],
   // the way to and from the metro, and to another platform. step: metres between points, opacity: where something hides it
   PATHS = {
@@ -32,15 +33,16 @@ const LINE_HEIGHT = 12, // metres above the ground
 /** What is drawn on top of the city: lines, the route, the way on foot, station marks, the exit to take, the edge of the district */
 export function makeOverlay(world) {
   const { network, planner, lineColours, camera, scene, view, quality, shown, pixelSize, softness } = world,
-    { makeMaterial, addMesh, groundPaint, tracks, pointAt, toPairs, platforms } = world,
+    { makeMaterial, addMesh, groundPaint, tracks, plannedTracks, pointAt, toPairs, platforms } = world,
     bands = makeBands(world);
 
-  const lines = Object.entries(tracks).map(([line, { ends, points, softPoints }]) => {
-      const thin = (list) => list.slice(ends[0], ends[1] + 1).filter((_, i, all) => i % 3 == 0 || i == all.length - 1);
-      return bands.add(thin(points), { colour: lineColours[line], height: LINE_HEIGHT, farPoints: thin(softPoints) });
+  const thin = (list) => list.filter((_, i) => i % 3 == 0 || i == list.length - 1),
+    lines = Object.entries(tracks).map(([line, { ends, points, softPoints }]) => {
+      const between = (list) => thin(list.slice(ends[0], ends[1] + 1));
+      return bands.add(between(points), { colour: lineColours[line], height: LINE_HEIGHT, farPoints: between(softPoints) });
     }),
-    futureLines = network.fut.map(({ path, c }) =>
-      bands.add(toPairs(path), { colour: c, height: LINE_HEIGHT, kind: BROKEN, order: 39 }),
+    futureLines = plannedTracks.map(({ points, softPoints }, index) =>
+      bands.add(thin(points), { colour: network.fut[index].c, height: LINE_HEIGHT, order: 39, farPoints: thin(softPoints) }),
     );
   const isFutureShown = (index) => network.fut[index].year <= shown.futureYear;
   // legs: [line, index of the first station, index of the last one]
@@ -62,7 +64,7 @@ export function makeOverlay(world) {
       return bands.add(points, { colour: lineColours[line], height: ROUTE_HEIGHT, kind: ROUTE, order: 41, farPoints });
     });
   };
-  // over the city and the other lines, below the route
+  // over the city. Of the lines, over the ones that are not chosen
   const uVeil = { value: 0 },
     veil = addMesh(
       new THREE.PlaneGeometry(2, 2),
@@ -71,17 +73,25 @@ export function makeOverlay(world) {
     );
   let veilShare = 0;
   const drawVeil = (share, dt) => {
-    veilShare += ((shown.route.length ? 1 : 0) - veilShare) * Math.min(1, dt * 6);
+    const hasChoice = shown.route.length > 0 || shown.futureLine !== null,
+      isWanted = hasChoice || shown.isPlan;
+    if (isWanted) veil.renderOrder = hasChoice ? 40.5 : 38.5;
+    veilShare += ((isWanted ? 1 : 0) - veilShare) * Math.min(1, dt * 6);
     uVeil.value = VEIL * veilShare * share;
     veil.visible = uVeil.value > 0.004;
-    shown.isFocused = shown.route.length > 0 && share > 0.3;
+    shown.isFocused = isWanted && share > 0.3;
   };
   // share: 0 close by, where the tracks themselves are to be seen, to 1 far away
   const drawLines = (share) => {
-    const opacity = Math.min(1, share * 3.2);
-    for (const line of lines) line.draw(1.2 + 3.2 * share, opacity * (shown.route.length ? 0.5 : 1), share > 0);
+    const opacity = Math.min(1, share * 3.2),
+      hasChoice = shown.route.length > 0 || shown.futureLine !== null;
+    for (const line of lines) line.draw(1.2 + 3.2 * share, opacity * (hasChoice ? 0.5 : 1), share > 0);
     for (const leg of shown.route) leg.draw(2 + 4.8 * share, opacity, share > 0);
-    futureLines.forEach((line, index) => line.draw(3.5, 1, isFutureShown(index)));
+    futureLines.forEach((line, index) => {
+      const isChosen = shown.futureLine == index;
+      line.mesh.renderOrder = isChosen ? 41 : 39;
+      line.draw(isChosen ? 6 : 4.4, hasChoice && !isChosen ? 0.5 : 1, isFutureShown(index));
+    });
   };
 
   const roundCorners = (points) =>
@@ -222,6 +232,17 @@ export function makeOverlay(world) {
       [farX, farZ] = farPlaces[station];
     return [x + (farX - x) * softness.value, z + (farZ - z) * softness.value];
   };
+  const plannedPlaces = plannedTracks.map(({ points, softPoints, stops }) =>
+    stops.map(({ piece }) => [...points[piece], ...softPoints[piece]]),
+  );
+  /** The same for a station that is not built yet */
+  const shownPlannedPlace = (line, station) => {
+    const [x, z, farX, farZ] = plannedPlaces[line][station];
+    return [x + (farX - x) * softness.value, z + (farZ - z) * softness.value];
+  };
+  // on the map of the plans only the ends and the stations where lines meet have a dot, until it is close. With one line chosen: only its own
+  const isLeftOutOfPlan = (isKey) => shown.isPlan && (shown.futureLine !== null || (!isKey && view.d > PLAN_DETAILS_FROM));
+  const isLineEnd = ({ i, lines: ids }) => ids.some((id) => [network.lines[id].st[0], network.lines[id].st.at(-1)].includes(i));
   const markSize = (isMarked, isInterchange) => {
     if (isMarked) return 7.5;
     if (isInterchange) return 6.4;
@@ -237,9 +258,10 @@ export function makeOverlay(world) {
     };
     if (share > 0) {
       const reach = Math.max(4200, view.d * 2.4);
-      for (const { i, lines: stationLines } of planner.stations) {
-        const [x, z] = shownPlace(i),
-          isLeftOut = shown.only && !shown.only.has(i);
+      for (const station of planner.stations) {
+        const { i, lines: stationLines } = station,
+          [x, z] = shownPlace(i),
+          isLeftOut = shown.only ? !shown.only.has(i) : isLeftOutOfPlan(stationLines.length > 1 || isLineEnd(station));
         if (isLeftOut || Math.hypot(x - camera.position.x, z - camera.position.z) > reach) continue;
         const isMarked = shown.marked.has(i),
           isInterchange = stationLines.length > 1,
@@ -247,7 +269,12 @@ export function makeOverlay(world) {
         add(x, z, markSize(isMarked, isInterchange) * (0.5 + share * 0.5), colour);
       }
       network.fut.forEach(({ st, k }, index) => {
-        if (isFutureShown(index)) for (const [, x, z] of st) add(x, z, view.d > 22000 ? 2.9 : 3.8, ringColours[k]);
+        if (!isFutureShown(index)) return;
+        st.forEach((_, station) => {
+          const { isKey, isDouble } = plannedTracks[index].stops[station];
+          if (shown.futureLine === index || !(isDouble || isLeftOutOfPlan(isKey)))
+            add(...shownPlannedPlace(index, station), 3.8, ringColours[k]);
+        });
       });
     }
     markGeometry.setDrawRange(0, count);
@@ -265,6 +292,6 @@ export function makeOverlay(world) {
     drawExit();
     drawMarks(share);
   };
-  Object.assign(world, { district, isFutureShown, shownPlace });
+  Object.assign(world, { district, isFutureShown, isLeftOutOfPlan, shownPlace, shownPlannedPlace });
   return { draw, setRoute, setWalks };
 }

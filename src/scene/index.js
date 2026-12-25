@@ -58,6 +58,8 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
       marked: new Set(),
       only: null,
       futureYear: 0,
+      isPlan: false,
+      futureLine: null,
       route: [],
       routeLines: new Set(),
       exit: null,
@@ -235,6 +237,10 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     },
     showExit(exit) {
       shown.exit = exit || null;
+    },
+    /** The map of the lines to come: clean lines without trains. index: the line that was chosen, or null */
+    showPlan(isPlan, index = null) {
+      Object.assign(shown, { isPlan, futureLine: index });
     },
     get futureYear() {
       return shown.futureYear;
