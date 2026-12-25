@@ -1,5 +1,7 @@
 const OPEN_ROOF = 110, // metres around the middle
-  BELOW_TRACKS = -5;
+  BELOW_TRACKS = -5,
+  STAIR_LENGTH = 1.7, // metres for each metre of height
+  WALK = 20; // metres on each platform
 
 /** The way from one platform to the other at a station, and a view that shows both */
 export function makeCrossing({ network, planner, tracks, platformAt }) {
@@ -32,10 +34,25 @@ export function makeCrossing({ network, planner, tracks, platformAt }) {
         alongIt(to, 30 * way),
       ];
     }
-    // stairs from floor to floor
-    const across = projectOn(to, from),
-      way = Math.sign(across) || 1;
-    return [alongIt(from, 34), alongIt(from, 13), alongIt(to, across + way * 7), alongIt(to, across + way * 28)];
+    return null;
+  };
+  // Along the lower platform to the stairs, and up to where the other platform crosses above it. lookFrom: where the camera is, in radians.
+  // The stairs come from that side
+  const pathOverFloors = (from, to, lookFrom) => {
+    const [low, high] = from.y < to.y ? [from, to] : [to, from],
+      turn = low.dirX * high.dirZ - low.dirZ * high.dirX || 1,
+      meet = ((high.x - low.x) * high.dirZ - (high.z - low.z) * high.dirX) / turn,
+      side = Math.sign(low.dirX * Math.sin(lookFrom) + low.dirZ * Math.cos(lookFrom)) || 1,
+      foot = meet + side * (high.y - low.y) * STAIR_LENGTH,
+      top = { ...alongIt(low, meet), y: high.y },
+      upperEnd = Math.sign(projectOn(high, low)) || 1,
+      onUpper = (metres) => alongIt({ ...high, ...top }, metres * upperEnd),
+      path = [alongIt(low, foot + side * WALK), alongIt(low, foot), top, onUpper(WALK * 1.3)];
+    return {
+      path: from == low ? path : path.reverse(),
+      besideStairs: { x: high.dirX * upperEnd * -5, z: high.dirZ * upperEnd * -5 }, // clear of the arrows
+      floors: { low: alongIt(low, meet - side * 32), high: onUpper(-28) },
+    };
   };
 
   // The view shows the platforms as in the picture on the page: the first one on the left
@@ -61,14 +78,36 @@ export function makeCrossing({ network, planner, tracks, platformAt }) {
   return (station, from, to, change) => {
     const start = platformOf(station, from.line, from.direction),
       end = platformOf(station, to.line, to.direction),
-      path = pathBetween(start, end, change.samePlatform),
       isUnderground = Math.max(start.y, end.y) < 0,
       isParallel = Math.abs(start.dirX * end.dirX + start.dirZ * end.dirZ) > 0.7,
-      middle = (axis) => (Math.min(...path.map((p) => p[axis])) + Math.max(...path.map((p) => p[axis]))) / 2,
-      [x, y, z] = [middle('x'), middle('y'), middle('z')];
-    const sign = (place) => ({ ...place, y: place.y + 1.5 });
+      onOneFloor = pathBetween(start, end, change.samePlatform),
+      direction = directionToFace(station, from.platform, onOneFloor || [start, end]) + (isParallel ? 0.42 : 0.72),
+      overFloors = onOneFloor ? null : pathOverFloors(start, end, direction),
+      path = onOneFloor || overFloors.path,
+      middleOf = (places) =>
+        ['x', 'y', 'z'].map((axis) => {
+          const values = places.map((place) => place[axis]);
+          return (Math.min(...values) + Math.max(...values)) / 2;
+        }),
+      [x, y, z] = middleOf(path);
+    const sign = (place) => ({ ...place, y: place.y + 1.5 }),
+      onMap = (place) => [place.x, place.z, place.y];
+    const stairs = overFloors && {
+      ends: [path[1], path[2]].map((place) => onMap({ ...place, y: place.y - 0.35 })),
+      isUp: end.y > start.y,
+      middle: {
+        x: (path[1].x + path[2].x) / 2 + overFloors.besideStairs.x,
+        y: (path[1].y + path[2].y) / 2,
+        z: (path[1].z + path[2].z) / 2 + overFloors.besideStairs.z,
+      },
+      // a place for the name of each floor: where you come from, and where you go
+      from: sign(overFloors.floors[end.y > start.y ? 'low' : 'high']),
+      to: sign(overFloors.floors[end.y > start.y ? 'high' : 'low']),
+      middleWithFloors: middleOf([...path, overFloors.floors.low, overFloors.floors.high]),
+    };
     return {
-      path: path.map((place) => [place.x, place.z, place.y]),
+      path: path.map(onMap),
+      stairs,
       isUnderground,
       from: sign(path[0]),
       to: sign(path.at(-1)),
@@ -78,7 +117,7 @@ export function makeCrossing({ network, planner, tracks, platformAt }) {
         z,
         d: change.samePlatform ? 92 : isUnderground ? 118 : 122,
         p: isUnderground ? 0.6 : 0.56,
-        a: directionToFace(station, from.platform, path) + (isParallel ? 0.42 : 0.72),
+        a: direction,
       },
       roof: isUnderground ? null : [x, z, OPEN_ROOF],
     };

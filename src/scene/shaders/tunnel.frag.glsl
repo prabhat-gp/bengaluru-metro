@@ -4,7 +4,6 @@
 uniform vec4 uHeadlight; // place and strength
 uniform vec3 uHeadDirection;
 uniform vec4 uTrain; // where its tail is along the line, its length, its direction, metres aside
-uniform vec4 uCutaway; // x and z of the station that is shown cut open, 1 if there is one, height of the picture in pixels
 varying vec3 vWorld, vNormal, vLocalNormal, vColour;
 varying vec3 vLocal; // metres along, up and aside
 varying vec2 vAcross;
@@ -151,10 +150,9 @@ void main() {
   light += colour * (uHazeColour * 1.5 + uSunColour * 0.35) * day;
   float haze = 1.0 - exp(-pow(away / REACH, 1.5));
   light = mix(light, vec3(0.0042, 0.0046, 0.0058), haze * step(uCutaway.z, 0.5));
-  gl_FragColor = vec4(toneMap(light * 1.5), 1.0);
-  if (uCutaway.z > 0.5) {
-    // a station cut open fades into the background
-    vec3 behind = mix(vec3(0.055, 0.06, 0.072), vec3(0.115, 0.125, 0.15), gl_FragCoord.y / uCutaway.w);
-    gl_FragColor.rgb = mix(behind, gl_FragColor.rgb, smoothstep(210.0, 95.0, distance(vWorld.xz, uCutaway.xy)));
-  }
+  #ifdef HALL
+  gl_FragColor = vec4(fadeCut(toneMap(light * 1.5), vWorld, 95.0, 210.0), 1.0);
+  #else
+  gl_FragColor = vec4(fadeCut(toneMap(light * 1.5), vWorld, 48.0, 88.0), 1.0);
+  #endif
 }

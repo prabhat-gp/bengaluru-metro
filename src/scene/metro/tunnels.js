@@ -21,8 +21,7 @@ const HALF = HALF_HALL / PIECE,
  * Everything is a cross-section pulled along the track, so a new station needs no new model.
  */
 export function makeTunnels(world) {
-  const { tracks, pointAt, islandOffset, camera, frustum, sphere, focus, renderer, rig, makeMaterial, addMesh } = world,
-    uCutaway = { value: new THREE.Vector4(0, 0, 0, 1) },
+  const { tracks, pointAt, islandOffset, camera, frustum, sphere, rig, makeMaterial, addMesh } = world,
     trainLights = {}, // for each line: its tunnels are lit by its own train only
     parts = [], // { mesh, x, z, radius }
     halls = []; // { station, line, track, middle, x, z }: middle is an index into the points of the track
@@ -32,7 +31,7 @@ export function makeTunnels(world) {
       vertexShader,
       tunnelFragment,
       { side: THREE.DoubleSide, defines: { ...SURFACE_NUMBERS, REACH: `${reach}.0`, WIDENED: '0.0', ...defines } },
-      { uLineColour: { value: colour }, uCutaway, ...trainLights[line] },
+      { uLineColour: { value: colour }, ...trainLights[line] },
     );
   const addPart = (mesh, [x, z], radius) => {
     mesh.visible = false;
@@ -157,7 +156,6 @@ export function makeTunnels(world) {
   const draw = () => {
     const { x: cameraX, z: cameraZ } = camera.position,
       reach = rig.cutaway ? 900 : 1300;
-    uCutaway.value.set(focus.x, focus.z, rig.cutaway ? 1 : 0, renderer.domElement.height);
     for (const { mesh, x, z, radius } of parts) {
       sphere.center.set(x, DEPTH, z);
       sphere.radius = radius;

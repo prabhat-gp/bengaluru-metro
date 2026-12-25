@@ -157,6 +157,12 @@ export default {
     // changing trains
     'Platforms from left to right: {x}': 'ಎಡದಿಂದ ಬಲಕ್ಕೆ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್‌ಗಳು: {x}',
     'walk straight across': 'ನೇರ ಎದುರಿಗೆ ನಡೆಯಿರಿ',
+    'Upper floor': 'ಮೇಲಿನ ಮಹಡಿ',
+    'Lower floor': 'ಕೆಳಗಿನ ಮಹಡಿ',
+    'Up 1 floor': '1 ಮಹಡಿ ಮೇಲೆ',
+    'Down 1 floor': '1 ಮಹಡಿ ಕೆಳಗೆ',
+    'Follow the signs to the stairs.': 'ಮೆಟ್ಟಿಲುಗಳಿಗೆ ಫಲಕಗಳನ್ನು ನೋಡಿ.',
+    'Map data © OpenStreetMap contributors.': 'ನಕ್ಷೆಯ ಮಾಹಿತಿ © OpenStreetMap contributors.',
     'go up one floor': 'ಒಂದು ಮಹಡಿ ಮೇಲೆ ಹೋಗಿ',
     'go down one floor': 'ಒಂದು ಮಹಡಿ ಕೆಳಗೆ ಹೋಗಿ',
     'stairs down, across and up again': 'ಮೆಟ್ಟಿಲು ಇಳಿದು, ದಾಟಿ, ಮತ್ತೆ ಹತ್ತಿ',

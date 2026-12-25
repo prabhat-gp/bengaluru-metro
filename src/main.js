@@ -64,6 +64,7 @@ addStations(planner.stations);
 await languageReady;
 applyLanguage();
 startApp();
+setTimeout(() => $('credits').classList.add('folded'), 5000); // OpenStreetMap allows this after five seconds. The i button has the rest
 
 const namesReady = loadNames().then((names) => {
   addNames(names);

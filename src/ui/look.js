@@ -2,6 +2,7 @@ import { network, planner, stations, scene, state } from '../state.js';
 import { t } from '../i18n/index.js';
 import { esc, isPhone, isSideways, reducedMotion, safeInset } from './base.js';
 import { icons } from './icons.js';
+import { badge } from './format.js';
 import { currentTrip, tripEnds, routeLegs, endName } from './trip.js';
 import { rideBarTop, panelBox } from './sheet.js';
 
@@ -207,6 +208,19 @@ const lookLeg = ({ from, to, stops }, ms) => {
   const points = stops.map(({ station }) => [station.x, station.z]);
   flyTo(points, { tilt: 0.95, min: 1500, room: mapRoom(70, 34, 20) }, ms);
 };
+const floorSigns = ({ isUp, middle, from, to }, fromLine, toLine) => {
+  const floorSign = (place, line, isUpper) => ({
+    ...place,
+    className: 'floor',
+    givesWay: true,
+    html: badge(line) + t(isUpper ? 'Upper floor' : 'Lower floor'),
+  });
+  return [
+    { ...middle, className: 'plain', html: t(isUp ? 'Up 1 floor' : 'Down 1 floor') },
+    floorSign(from, fromLine, !isUp),
+    floorSign(to, toLine, isUp),
+  ];
+};
 export const lookChange = (previous, next, ms) => {
   const from = { line: previous.line, direction: previous.run.pattern.direction, platform: previous.exitPlatform },
     to = { line: next.line, direction: next.run.pattern.direction, platform: next.platform },
@@ -215,13 +229,21 @@ export const lookChange = (previous, next, ms) => {
   scene.driverView = false;
   scene.showExit(null);
   scene.showOnly([]);
-  scene.setWalks([{ mode: 'cross', points: crossing.path }]);
+  const { stairs } = crossing;
+  scene.setWalks([{ mode: 'cross', points: crossing.path }], stairs?.ends);
   scene.setTags([
     { ...crossing.from, className: 'chosen', html: `${t('Get off')}<b>${esc(from.platform)}</b>` },
     { ...crossing.to, className: 'chosen', html: `${t('Board')}<b>${esc(to.platform)}</b>` },
+    ...(stairs ? floorSigns(stairs, previous.line, next.line) : []),
   ]);
   scene.openRoof(crossing.roof);
-  fly(crossing.view, ms);
+  const { view } = crossing;
+  if (stairs && isPhone()) {
+    // a narrow screen needs another middle to show the names of the floors as well
+    const [x, y, z] = stairs.middleWithFloors;
+    Object.assign(view, { x, y: y - 6, z, d: view.d * 1.45 }); // clear of the buttons at the bottom
+  }
+  fly(view, ms);
   scene.cutaway = crossing.isUnderground;
 };
 export const lookStep = (look) => {

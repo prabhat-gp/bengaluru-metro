@@ -6,6 +6,7 @@
 uniform vec3 uSunDirection, uSunColour, uSkyColour, uHazeColour, uCamera;
 uniform float uNight, uHazeDensity, uTime, uShadowStrength, uMap, uExposure;
 uniform sampler2D uNoise;
+uniform vec4 uCutaway; // x and z of the station that is shown cut open, 1 if there is one, height of the picture in pixels
 
 float random(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -78,3 +79,18 @@ vec3 onPaper(vec3 real, vec3 ink, vec3 place) {
     mix(vec3(1.0), vec3(0.5, 0.53, 0.68), smoothstep(0.12, 0.6, uNight));
   return mix(real, colour, uMap);
 }
+
+// what is behind a station cut open: light by day, dark at night. up: 0 to 1
+vec3 behindCut(float up) {
+  return mix(
+    mix(vec3(0.74, 0.775, 0.81), vec3(0.885, 0.905, 0.925), up),
+    mix(vec3(0.055, 0.06, 0.072), vec3(0.115, 0.125, 0.15), up),
+    smoothstep(0.25, 0.6, uNight)
+  );
+}
+// a station cut open fades into it, from near to far metres around its middle
+vec3 fadeInto(vec3 behind, vec3 colour, vec3 place, float near, float far) {
+  return mix(colour, behind, uCutaway.z * smoothstep(near, far, distance(place.xz, uCutaway.xy)));
+}
+// for fragment shaders only
+#define fadeCut(colour, place, near, far) fadeInto(behindCut(gl_FragCoord.y / uCutaway.w), colour, place, near, far)

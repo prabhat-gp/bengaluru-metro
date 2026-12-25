@@ -5,5 +5,6 @@ varying vec3 vWorld;
 void main() {
   if (!gl_FrontFacing) discard;
   vec3 colour = texture2D(uPicture, vUv).rgb;
-  gl_FragColor = vec4(toneMap(colour * colour * 1.5 * exp(-distance(vWorld, uCamera) / 420.0)), 1.0);
+  colour = toneMap(colour * colour * 1.5 * exp(-distance(vWorld, uCamera) / 420.0));
+  gl_FragColor = vec4(fadeCut(colour, vWorld, 95.0, 210.0), 1.0);
 }

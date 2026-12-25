@@ -146,8 +146,9 @@ void main() {
         (1.0 - lamp) +
       nose * pane * (1.0 - lamp) * lampColour * (0.05 + 0.22 * smoothstep(1.9, 3.3, vPoint.y) * mix(lampLight, 1.0, inHall)) +
       mix(vec3(1.0, 0.97, 0.9) * 2.4, vec3(1.0, 0.02, 0.01) * 0.75, tailLamp) * lamp;
-    colour = mix(colour, vec3(0.0042, 0.0046, 0.0058), 1.0 - exp(-pow(distance(vWorld, uCamera) / 360.0, 1.5)));
-    gl_FragColor = vec4(toneMap(colour * 1.5), 1.0);
+    float haze = 1.0 - exp(-pow(distance(vWorld, uCamera) / 360.0, 1.5));
+    colour = mix(colour, vec3(0.0042, 0.0046, 0.0058), haze * step(uCutaway.z, 0.5));
+    gl_FragColor = vec4(fadeCut(toneMap(colour * 1.5), vWorld, 72.0, 100.0), 1.0);
     return;
   }
   vec3 mirrored = reflect(v, n),

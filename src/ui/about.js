@@ -64,4 +64,4 @@ export const aboutHtml = () =>
     ),
     credits(),
   ) +
-  `</div><p class="quiet">${t('Not connected with BMRCL or BMTC.')}</p>`;
+  `</div><p class="quiet">${t('Map data © OpenStreetMap contributors.')} ${t('Not connected with BMRCL or BMTC.')}</p>`;

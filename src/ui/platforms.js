@@ -121,9 +121,10 @@ export const changeText = (previous, next) => {
       'Get off at <b>platform {a}</b>. The {line} is on the other side of the same platform, <b>platform {b}</b>: walk straight across.',
       values,
     );
-  return t('Get off at <b>platform {a}</b>. The {line} leaves from <b>platform {b}</b>: {how}, about {time}.', {
+  const text = t('Get off at <b>platform {a}</b>. The {line} leaves from <b>platform {b}</b>: {how}, about {time}.', {
     ...values,
     how: crossingText(change),
     time: duration(change.seconds),
   });
+  return change.floors ? `${text} ${t('Follow the signs to the stairs.')}` : text;
 };

@@ -20,7 +20,8 @@ export function makeSigns(world, labelBox) {
   };
 
   let signs = [];
-  // each { x, y, z, html, className, exitKey, below, maxDistance }. below: its point is at the top
+  // each { x, y, z, html, className, exitKey, below, maxDistance, givesWay }. below: its point is at the top.
+  // givesWay: it also keeps clear of the signs before it in the list
   const setTags = (list) => {
     for (const { element } of signs) element.remove();
     signs = (list || []).map(({ html, className = '', exitKey, below, ...sign }) => {
@@ -63,7 +64,14 @@ export function makeSigns(world, labelBox) {
           top = topAt(isBelow);
         return !on.avoid([left, top, left + width, top + height]);
       };
-      const { shift, isBelow } = choices.find(isFree) || choices[0];
+      const before = sign.givesWay ? signs.slice(0, signs.indexOf(sign)).filter((other) => other.isVisible && other.box) : [];
+      const isClear = ({ shift, isBelow }) => {
+        const left = at.x + asideAt(shift) - half,
+          top = topAt(isBelow);
+        return !before.some(({ box }) => overlap(box, [left, top, left + width, top + height]));
+      };
+      const free = choices.filter(isFree),
+        { shift, isBelow } = free.find(isClear) || free[0] || choices[0];
       if (isBelow != sign.isBelow) element.classList.toggle('below', (sign.isBelow = isBelow));
       sign.shift = shift;
     }

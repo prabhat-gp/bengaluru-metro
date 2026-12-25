@@ -61,6 +61,7 @@ export function makeCore(canvas, data, planner) {
     uTime: { value: 0 },
     uCamera: { value: camera.position },
     uNoise: { value: textures.noise() },
+    uCutaway: { value: new THREE.Vector4(0, 0, 0, 1) }, // see common.glsl
   };
   const projected = new THREE.Vector3();
   // x, y: pixels from the top left. across, up: from -1 to 1. isAhead: not behind the camera

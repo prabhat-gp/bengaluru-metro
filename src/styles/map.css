@@ -204,6 +204,12 @@ body:not(.city-ready) #view,
   background: #fff;
   color: #15181d;
 }
+.map-sign.floor {
+  padding: 3px 10px 3px 4px;
+  font-size: 14px;
+  background: var(--background);
+  color: var(--ink);
+}
 .map-sign.small {
   padding: 3px;
   border-radius: 8px;
@@ -456,6 +462,9 @@ input[type='range'] {
 #credits a {
   color: inherit;
   text-decoration: none;
+}
+#credits.folded a {
+  display: none;
 }
 #credits button {
   position: relative;

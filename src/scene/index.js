@@ -15,6 +15,7 @@ import { makePeople } from './metro/people.js';
 import { makeStopView } from './camera/stop-view.js';
 import { makeCamera, newRig } from './camera/camera.js';
 import { makeOverlay } from './overlay/overlay.js';
+import { makeChangeStairs } from './overlay/change-stairs.js';
 import { makeLabels } from './overlay/labels.js';
 import { makePicking } from './overlay/picking.js';
 import { listenToGestures } from './camera/gestures.js';
@@ -84,6 +85,7 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     stopView = (world.stopView = makeStopView(world));
   makeCamera(world);
   const overlay = makeOverlay(world),
+    setStairs = makeChangeStairs(world),
     labels = makeLabels(world, labelBox);
   world.pickAt = makePicking(world, labels);
   listenToGestures(world);
@@ -119,6 +121,7 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     light.drawSky();
     city.draw(now, dt); // also while below, so the city is there on the way out
     if (isBelow) rig.rideBelow();
+    uniforms.uCutaway.value.set(view.x, view.z, isBelow && rig.cutaway ? 1 : 0, renderer.domElement.height);
     uniforms.uHazeDensity.value = 1 / Math.max(1, view.d / 3600);
     pixelSize.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / screen.height;
     softness.value = smooth(clamp((view.d - 5000) / 16000));
@@ -133,7 +136,7 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     people.update();
     overlay.draw(dt);
     labelBox.classList.toggle('focused', shown.isFocused && !isBelow);
-    labelBox.classList.toggle('night', uniforms.uNight.value > 0.45 || isBelow);
+    labelBox.classList.toggle('night', uniforms.uNight.value > 0.45 || (isBelow && !rig.cutaway));
     labels.draw(now, isBelow);
     backdrop.visible = isBelow && rig.cutaway;
     uOpacity.value = 1 - Math.abs(2 * rig.depth - 1);
@@ -221,7 +224,11 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     },
 
     setRoute: overlay.setRoute,
-    setWalks: overlay.setWalks,
+    /** list: the ways to draw, see overlay.js. stairs: the ends of the stairs between two floors */
+    setWalks(list, stairs) {
+      overlay.setWalks(list);
+      setStairs(stairs);
+    },
     setTags: labels.setTags,
     me: labels.showMe,
     renameLabels: labels.rename,

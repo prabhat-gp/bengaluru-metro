@@ -157,6 +157,12 @@ export default {
     // changing trains
     'Platforms from left to right: {x}': 'बाएँ से दाएँ प्लेटफ़ॉर्म: {x}',
     'walk straight across': 'सीधे सामने चलें',
+    'Upper floor': 'ऊपरी मंज़िल',
+    'Lower floor': 'निचली मंज़िल',
+    'Up 1 floor': '1 मंज़िल ऊपर',
+    'Down 1 floor': '1 मंज़िल नीचे',
+    'Follow the signs to the stairs.': 'सीढ़ियों के लिए बोर्ड देखें।',
+    'Map data © OpenStreetMap contributors.': 'नक्शे का डेटा © OpenStreetMap contributors.',
     'go up one floor': 'एक मंज़िल ऊपर जाएँ',
     'go down one floor': 'एक मंज़िल नीचे जाएँ',
     'stairs down, across and up again': 'सीढ़ी से नीचे, उस पार, फिर ऊपर',
