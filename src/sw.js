@@ -14,8 +14,13 @@ const dropOldVersions = async () => {
   await self.clients.claim();
 };
 
-/** The newest page, or the one kept here when the network is gone or slow */
+const isApp = ({ pathname }) => {
+  const home = new URL(self.registration.scope).pathname;
+  return pathname == home || pathname == `${home}index.html`;
+};
+/** The newest page, or the one kept here when the network is gone or slow. A wrong address gets the answer of the server */
 const pageFor = async (request) => {
+  if (!isApp(new URL(request.url))) return fetch(request);
   const kept = await (await caches.open(APP)).match('./'),
     network = fetch(request);
   if (!kept) return network;

@@ -41,11 +41,19 @@ const keepInAddress = (from, to) => {
   replaceAddress('#' + new URLSearchParams(params));
 };
 
-export const findTrip = (keepView) => {
+// the train somebody picked themselves, by when it leaves
+const pickedDeparture = () => {
+  const trips = state.result?.ways?.[state.wayIndex]?.trips,
+    usual = state.when?.by ? trips?.length - 1 : 0;
+  return trips && state.tripIndex != usual ? currentTrip()?.dep : null;
+};
+/** keepView: the map stays where it is. keepTrain: and so does the train that was picked */
+export const findTrip = (keepView, keepTrain) => {
   const { from, to, when } = state,
     start = planTime(),
     now = planner.now(),
     chosenWay = keepView && state.wayIndex && state.result?.ways?.[state.wayIndex]?.id,
+    departure = keepTrain ? pickedDeparture() : null,
     isSamePlace = from.name == to.name && !from.isPlace == !to.isPlace && !from.isMe;
   let found = null;
   if (!isSamePlace)
@@ -63,6 +71,8 @@ export const findTrip = (keepView) => {
     const index = chosenWay ? found.ways.findIndex((way) => way.id == chosenWay) : 0;
     if (index > 0) selectWay(index);
     if (index < 1 || !currentTrip()) selectWay(0);
+    const picked = departure === null ? -1 : state.result.ways[state.wayIndex].trips.findIndex((trip) => trip.dep == departure);
+    if (picked >= 0) state.tripIndex = picked;
     if (!currentTrip()) {
       state.result = null;
       state.reason = 'none';

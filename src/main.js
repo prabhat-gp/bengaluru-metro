@@ -75,7 +75,7 @@ const namesReady = loadNames().then((names) => {
 namesReady.catch(() => {});
 loadLater(lateData).then(
   () => {
-    if (state.view == 'trip' && state.result && !state.activeField && state.openStep === null) findTrip(true);
+    if (state.view == 'trip' && state.result && !state.activeField && state.openStep === null) findTrip(true, true);
   },
   () => {},
 );

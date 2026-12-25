@@ -14,7 +14,10 @@ const noTrainsNow = () => {
   const { day, t: time } = cityTime();
   return !planner.running(day, time).length;
 };
-export const showRushHour = () => setWhen('at', planner.now().day, RUSH_HOUR);
+export const showRushHour = () => {
+  const { day, t: time } = cityTime();
+  setWhen('at', time > RUSH_HOUR ? day + 1 : day, RUSH_HOUR);
+};
 
 /** A small screen shows one button in place of the form, so the map has room */
 export const isCompactHome = () => {

@@ -24,14 +24,14 @@ npm run dev
 
 Then open http://127.0.0.1:5180.
 
-| Command           | What it does                                                 |
-| ----------------- | ------------------------------------------------------------ |
-| `npm run dev`     | Starts the app and updates it while you edit                 |
-| `npm run build`   | Builds the site into `dist/`: plain files for any web server |
-| `npm run preview` | Shows the built site on http://127.0.0.1:5181                |
-| `npm test`        | Tests the trips, exits, search and translations              |
-| `npm run format`  | Formats all files                                            |
-| `npm run check`   | Formatting, lint, tests and build: run it before you commit  |
+| Command           | What it does                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`     | Starts the app and updates it while you edit                                                                         |
+| `npm run build`   | Builds the site into `dist/`: plain files for any web server (the link on `404.html` goes to the root of the domain) |
+| `npm run preview` | Shows the built site on http://127.0.0.1:5181                                                                        |
+| `npm test`        | Tests the trips, exits, search and translations                                                                      |
+| `npm run format`  | Formats all files                                                                                                    |
+| `npm run check`   | Formatting, lint, tests and build: run it before you commit                                                          |
 
 ## Structure
 

@@ -75,7 +75,8 @@ export const whenText = (short) => {
 };
 const whenFields = ({ day, t: time }) => {
   const today = planner.now().day,
-    days = Array.from({ length: DAYS_AHEAD }, (_, i) => today + i),
+    ahead = Array.from({ length: DAYS_AHEAD }, (_, i) => today + i),
+    days = ahead.includes(day) ? ahead : [day, ...ahead], // a time picked before midnight
     options = days.map((d) => `<option value="${d}"${d == day ? ' selected' : ''}>${dayName(d)}</option>`),
     twoDigits = (n) => String(Math.floor(n)).padStart(2, '0'),
     value = `${twoDigits(time / 3600)}:${twoDigits((time / 60) % 60)}`;

@@ -4,7 +4,8 @@ import { esc } from './base.js';
 import { icons } from './icons.js';
 import { commaList, exitBadge } from './format.js';
 
-const LATE_EVENING = 22 * 3600; // from then on BMRCL keeps only one gate open at some stations
+const FIRST_TRAINS = 4 * 3600,
+  LATE_EVENING = 22 * 3600; // from then on BMRCL keeps only one gate open at some stations
 
 const sideName = (direction) =>
   ({
@@ -46,7 +47,7 @@ export const exitSide = (exit, isEntrance, midSentence) => {
 
 export const gateNote = (exit, station, time) => {
   if (exit?.shut) return t('This gate may be shut.');
-  const mayClose = exit && time >= LATE_EVENING && planner.exitGroups(station.i).length > 1;
+  const mayClose = exit && (time >= LATE_EVENING || time < FIRST_TRAINS) && planner.exitGroups(station.i).length > 1;
   return mayClose ? t('After 10 pm this gate may be shut.') : '';
 };
 export const noExitNote = (station, place, leaving) => {

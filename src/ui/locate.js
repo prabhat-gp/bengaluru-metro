@@ -46,7 +46,7 @@ const readPosition = async () => {
   } catch (error) {
     if (error.code == error.PERMISSION_DENIED) throw error;
   }
-  return read({ timeout: 15000, enableHighAccuracy: true });
+  return read({ timeout: 15000, enableHighAccuracy: true, maximumAge: 0 }); // not the same rough answer again
 };
 const noPosition = () =>
   t('Your device couldn’t find where you are. Turn on location for this browser in its settings, or choose a starting station.');
