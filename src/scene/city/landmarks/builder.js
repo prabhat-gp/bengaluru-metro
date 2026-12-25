@@ -7,6 +7,7 @@ export const WALL_NUMBERS = Object.fromEntries(WALLS.map((name, i) => [name, i])
 export const { PLAIN, GLOW, CURTAIN, PIERS, ARCHES, NICHES, BATTLEMENTS } = WALL_NUMBERS;
 
 const AUTO = 'auto',
+  SMOOTH_FROM = 12, // sides
   atLeastOne = (number) => Math.max(1, Math.round(number));
 
 /**
@@ -27,13 +28,27 @@ export function makeBuilder() {
     y,
     middle.z + x * middle.sine + z * middle.cosine,
   ];
+  const between = (p, q, share) => p.map((value, i) => value + (q[i] - value) * share);
+  // a low wall with a piece standing up from every bay
+  const battlements = ([a, b, c, d], colour, bays) => {
+    const [left, right] = [between(a, d, 0.45), between(b, c, 0.45)];
+    quad([a, b, right, left], colour);
+    for (let i = 0; i < bays; i++) {
+      const [from, to] = [(i + 0.45) / bays, Math.min(1, (i + 1) / bays)];
+      quad([between(left, right, from), between(left, right, to), between(d, c, to), between(d, c, from)], colour);
+    }
+  };
   /** corners: bottom left, bottom right, top right, top left; the last one may be the first again. across × up windows fit on it */
-  const quad = (corners, colour, { wall = PLAIN, across = 1, up = 1, from = 0 } = {}) => {
+  const quad = (corners, colour, { wall = PLAIN, across = 1, up = 1, from = 0, smooth } = {}) => {
+    if (wall == BATTLEMENTS) return battlements(corners, colour, across);
     const [a, b, c, d] = corners.map(placed),
       minus = (p, q) => [0, 1, 2].map((i) => p[i] - q[i]),
       along = [0, 1, 2].map((i) => b[i] - a[i] || c[i] - d[i]),
       upwards = minus(corners[3] === corners[0] ? c : d, a),
-      normal = new THREE.Vector3().crossVectors(new THREE.Vector3(...along), new THREE.Vector3(...upwards)).normalize(),
+      normal = new THREE.Vector3()
+        .crossVectors(new THREE.Vector3(...along), new THREE.Vector3(...upwards))
+        .normalize()
+        .toArray(),
       uvs = [
         [0, from],
         [across, from],
@@ -42,7 +57,8 @@ export function makeBuilder() {
       ];
     for (const i of [0, 1, 2, 0, 2, 3]) {
       positions.push(...[a, b, c, d][i]);
-      normals.push(normal.x, normal.y, normal.z);
+      const [x, y, z] = smooth ? smooth[i] : normal;
+      normals.push(x, y, z);
       colours.push(...colour, wall);
       windowPlaces.push(...uvs[i]);
     }
@@ -99,6 +115,16 @@ export function makeBuilder() {
       quad([a, looksUp ? b : c, looksUp ? c : b, a], roof == AUTO ? [0.23, 0.215, 0.19] : roof);
     }
   };
+  // so a round thing does not show its flat pieces
+  const smoothNormals = (lower, upper, from, to) => {
+    const [out, up] = [upper[1] - lower[1], lower[0] - upper[0]],
+      length = Math.hypot(out, up) || 1;
+    const at = (angle) => {
+      const [x, z] = [(Math.cos(angle) * out) / length, (-Math.sin(angle) * out) / length];
+      return [x * middle.cosine - z * middle.sine, up / length, x * middle.sine + z * middle.cosine];
+    };
+    return [at(from), at(to), at(to), at(from)];
+  };
   /** Round things. profile: [radius, height] from the bottom to the top */
   const round = (profile, [x, y, z], colour, { sides = 14, wall, windows = sides } = {}) => {
     const point = ([radius, height], angle) => [x + radius * Math.cos(angle), y + height, z - radius * Math.sin(angle)];
@@ -109,6 +135,7 @@ export function makeBuilder() {
         quad([point(lower, from), point(lower, to), point(upper, to), point(upper, from)], colour, {
           wall,
           across: windows / sides,
+          smooth: sides >= SMOOTH_FROM && smoothNormals(lower, upper, from, to),
         });
       });
     }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { linearColour } from './geometry.js';
+import { ORDER } from './measures.js';
 import placedVertex from './shaders/placed.vert.glsl?raw';
 import solidFragment from './shaders/solid.frag.glsl?raw';
 import shadowFragment from './shaders/shadow.frag.glsl?raw';
@@ -8,7 +9,7 @@ const RADIUS = 80; // metres around a copy, to find out whether it is in sight
 
 /** Building blocks for solid things: concrete, steel, stations, landmarks */
 export function makeSolids(world) {
-  const { network, lineColours, makeMaterial, addMesh, groundPaint, camera, frustum, sphere } = world,
+  const { network, lineColours, makeMaterial, addMesh, onGround, camera, frustum, sphere } = world,
     lineIds = Object.keys(network.lines),
     uLineColours = { value: lineIds.map((line) => linearColour(lineColours[line])) };
 
@@ -34,7 +35,7 @@ export function makeSolids(world) {
     if (model.index) geometry.setIndex(model.index);
     geometry.setAttribute('aPlace', placed);
     geometry.setAttribute('aDirection', directions);
-    const mesh = addMesh(geometry, material, 21);
+    const mesh = world.throwShadow(addMesh(geometry, material, ORDER.THINGS));
     const isInSight = ({ x, y, z }) => {
       if (Math.hypot(x - camera.position.x, z - camera.position.z) > reach) return false;
       sphere.center.set(x, y, z);
@@ -55,11 +56,11 @@ export function makeSolids(world) {
 
   // shadows on the ground, all in one tone even where they overlap
   const shadowOptions = {
-    ...groundPaint,
-    stencilWrite: true,
-    stencilRef: 1,
-    stencilFunc: THREE.NotEqualStencilFunc,
-    stencilZPass: THREE.ReplaceStencilOp,
+    ...onGround,
+    stencilRef: 0,
+    stencilFuncMask: 0xff, // neither an opening nor a shadow is there yet
+    stencilFunc: THREE.EqualStencilFunc,
+    stencilZPass: THREE.IncrementStencilOp,
   };
   const makeShadowMaterial = (vertexShader, uniforms, defines = {}) =>
     makeMaterial(vertexShader, shadowFragment, { ...shadowOptions, defines }, uniforms);

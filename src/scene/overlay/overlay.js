@@ -33,7 +33,7 @@ const LINE_HEIGHT = 12, // metres above the ground
 /** What is drawn on top of the city: lines, the route, the way on foot, station marks, the exit to take, the edge of the district */
 export function makeOverlay(world) {
   const { network, planner, lineColours, camera, scene, view, quality, shown, pixelSize, softness } = world,
-    { makeMaterial, addMesh, groundPaint, tracks, plannedTracks, pointAt, toPairs, platforms } = world,
+    { makeMaterial, addMesh, groundPaint, onGround, tracks, plannedTracks, pointAt, toPairs, platforms } = world,
     bands = makeBands(world);
 
   const thin = (list) => list.filter((_, i) => i % 3 == 0 || i == list.length - 1),
@@ -78,7 +78,7 @@ export function makeOverlay(world) {
     if (isWanted) veil.renderOrder = hasChoice ? 40.5 : 38.5;
     veilShare += ((isWanted ? 1 : 0) - veilShare) * Math.min(1, dt * 6);
     uVeil.value = VEIL * veilShare * share;
-    veil.visible = uVeil.value > 0.004;
+    world.hasVeil = veil.visible = uVeil.value > 0.004;
     shown.isFocused = isWanted && share > 0.3;
   };
   // share: 0 close by, where the tracks themselves are to be seen, to 1 far away
@@ -128,7 +128,7 @@ export function makeOverlay(world) {
         ),
       );
       geometry.setIndex(THREE.ShapeUtils.triangulateShape(toVectors(corners), [toVectors(district)]).flat());
-      return addMesh(geometry, makeMaterial(outsideVertex, outsideFragment, groundPaint, { uOpacity: uOutside }), 3);
+      return addMesh(geometry, makeMaterial(outsideVertex, outsideFragment, onGround, { uOpacity: uOutside }), 3);
     })();
   const drawDistrict = () => {
     const share = clamp((view.d - 11000) / 14000);

@@ -40,7 +40,13 @@ export const lookRide = (ms) => {
   if (stage == 'change') return lookChange(trip.legs[legIndex], trip.legs[legIndex + 1], ms);
   if (stage != 'go') return lookWalk(stage == 'in' ? 'access' : 'egress', ms);
   if (!scene.following) scene.follow(currentTrain(ride));
-  scene.goTo({ d: isPhone() ? 120 : 92, p: 0.25, a: 0.5 }, reducedMotion ? 1 : ms);
+  // from a side where no house is in the way, now and over the next seconds
+  const { d, p, a } = scene.bestView(scene.following, {
+    distances: isPhone() ? [110, 150] : [80, 110],
+    tilts: [0.2, 0.3, 0.45, 0.65],
+    seconds: ride.speed > FAST / 2 ? [0.1, 0.6, 1.2] : [1, 5],
+  });
+  scene.goTo({ d, p, a }, reducedMotion ? 1 : ms);
 };
 const startLeg = (index) => {
   const { ride } = state,

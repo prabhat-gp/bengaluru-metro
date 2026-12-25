@@ -71,6 +71,7 @@ export function makeWarm(world) {
     scene.traverseVisible((object) => {
       const program = isSeen(object) && makeProgram(object);
       if (program) programs.add(program);
+      if (isSeen(object)) world.asShadow(object, () => programs.add(makeProgram(object) || programOf(object.material)));
     });
     await finish([...programs]);
     if (![...programs].every(works)) throw new Error('a program of the 3D view does not run here');
@@ -94,6 +95,7 @@ export function makeWarm(world) {
       if (done.has(program)) continue;
       done.add(program);
       world.isWarming = true;
+      world.asShadow(object, () => makeProgram(object));
       await finish([program]);
       if (!works(program)) console.warn('A program of the 3D view does not run here:', gl.getProgramInfoLog(program.program));
       else if (isFilled(object.geometry)) await drawOnce(object);

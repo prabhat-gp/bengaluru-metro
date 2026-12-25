@@ -1,14 +1,20 @@
 import * as THREE from 'three';
 import { clamp, rideShare, smooth } from '../math.js';
-import { CAR, HALF_HALL, MOUTH } from '../measures.js';
+import { CAR, HALF_HALL, MOUTH, ORDER } from '../measures.js';
 import { READY, beyond, isTurned, planTurns, sideBeyond } from './turns.js';
-import { makeCar } from './car-model.js';
+import { readCars } from './car-model.js';
 import { makeCapsules } from './capsules.js';
 import carVertex from '../shaders/car.vert.glsl?raw';
 import carFragment from '../shaders/car.frag.glsl?raw';
 
 const CARS = 6,
   MOST_CARS = 420, // of each kind
+  DETAILED = 340, // metres: from further away the simple cars are enough
+  // the front of the trains of a line, and which of the painted ones it is
+  FRONTS = { PURPLE: ['round', 0], GREEN: ['round', 0], YELLOW: ['slanted', 1], PINK: ['slanted', 2] },
+  WHITE_LIGHT = [0.85, 0.82, 0.74],
+  RED_LIGHT = [0.75, 0.05, 0.03],
+  BEAM = [0.5, 0.46, 0.38],
   DOORS_OPEN = 26, // seconds before the first departure, and after the last arrival
   UP = new THREE.Vector3(0, 1, 0),
   SIDEWAYS = new THREE.Vector3(0, 0, 1);
@@ -81,22 +87,21 @@ export function makeTrains(world) {
       { side: THREE.DoubleSide, defines: { IS_TAIL: 'step(1.5, vTrack.y)' } },
       { uSkin: { value: textures.train() }, uUnderground },
     );
-  const makeCars = (hasCab) => {
-    const mesh = new THREE.InstancedMesh(makeCar(hasCab), carMaterial, MOST_CARS),
+  const models = readCars(world.data.train);
+  const makeCars = (name) => {
+    const mesh = new THREE.InstancedMesh(models[name], carMaterial, MOST_CARS),
       numbers = (size) =>
         new THREE.InstancedBufferAttribute(new Float32Array(MOST_CARS * size), size).setUsage(THREE.DynamicDrawUsage),
-      [colours, states] = [numbers(3), numbers(4)];
+      [colours, states] = [numbers(4), numbers(4)];
     mesh.geometry.setAttribute('aLineColour', colours);
     mesh.geometry.setAttribute('aState', states);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
-    mesh.renderOrder = 45;
     mesh.layers.enable(1);
-    scene.add(mesh);
+    scene.add(world.throwShadow(mesh));
     return { mesh, colours, states };
   };
-  const middleCars = makeCars(false),
-    endCars = makeCars(true),
+  const cars = Object.fromEntries(Object.keys(models).map((name) => [name, makeCars(name)])),
     capsules = makeCapsules(world),
     turned = new THREE.Quaternion(),
     leaning = new THREE.Quaternion(),
@@ -113,7 +118,7 @@ export function makeTrains(world) {
     }, 0);
   };
   const addCar = (train, i, isBelow) => {
-    const { run, time, track, along, direction, outside, isTurnedNow, scale, open, isFollowed } = train;
+    const { run, time, track, along, direction, outside, isTurnedNow, scale, open, isFollowed, isDetailed } = train;
     if (isFollowed && rig.cabShare > 0.5 && i == 0) return; // the camera is in it
     const middle = along + direction * (2.5 - i) * CAR * scale,
       half = CAR * 0.33 * scale,
@@ -122,7 +127,8 @@ export function makeTrains(world) {
     if (isBelow ? Math.min(front.y, back.y) > 0 : Math.max(front.y, back.y) < MOUTH) return;
     const isEnd = i == 0 || i == CARS - 1,
       isLast = i == CARS - 1,
-      { mesh, colours, states } = isEnd ? endCars : middleCars;
+      [face, look] = FRONTS[run.pattern.l] ?? FRONTS.PURPLE,
+      { mesh, colours, states } = cars[(isEnd ? face : 'middle') + (isDetailed ? '' : ' far')];
     if (mesh.count >= MOST_CARS) return;
 
     let dx = front.x - back.x,
@@ -143,12 +149,20 @@ export function makeTrains(world) {
       (front.y + back.y) / 2 + 0.22,
       (front.z + back.z) / 2 - (dx / length) * side,
     );
+    if (isEnd && isDetailed && !isBelow) {
+      const isLit = i == (isTurnedNow ? CARS - 1 : 0),
+        [ax, az] = [(dx / length) * (i ? -1 : 1), (dz / length) * (i ? -1 : 1)], // out of this end of the train
+        colour = isLit ? WHITE_LIGHT : RED_LIGHT;
+      for (const z of [-1, 1])
+        world.addGlow(place.x + ax * 10.4 - az * z, place.y + 1.32, place.z + az * 10.4 + ax * z, isLit ? 2.6 : 1.5, colour);
+      if (isLit) world.addGlow(place.x + ax * 11, place.y + 0.2, place.z + az * 11, 46, BEAM, Math.atan2(az, ax));
+    }
     const at = mesh.count++,
       hasRedLights = i == (isTurnedNow ? 0 : CARS - 1),
       { r, g, b } = track.colour,
       facing = isLast ? -1 : 1;
     mesh.setMatrixAt(at, matrix.compose(place, turned, size.setScalar(scale)));
-    colours.setXYZ(at, r, g, b);
+    colours.setXYZW(at, r, g, b, look);
     states.setXYZW(
       at,
       middle,
@@ -198,6 +212,7 @@ export function makeTrains(world) {
         direction,
         outside,
         isFollowed,
+        isDetailed: away < DETAILED,
         isTurnedNow: isTurned(run, time),
         scale: clamp(away / 1500, 1, 2.6),
         open: isIsland ? open : -open, // the platform is between the tracks, or outside them
@@ -208,9 +223,12 @@ export function makeTrains(world) {
     uUnderground.value = isBelow ? 1 : 0;
     drawnTrains.length = 0;
     capsules.clear();
-    for (const { mesh } of [middleCars, endCars]) mesh.count = 0;
+    for (const { mesh } of Object.values(cars)) {
+      mesh.count = 0;
+      mesh.renderOrder = world.hasVeil ? ORDER.TRAINS_OVER_VEIL : ORDER.TRAINS;
+    }
     for (const train of running) addTrain(train, isBelow);
-    for (const { mesh, colours, states } of [middleCars, endCars]) {
+    for (const { mesh, colours, states } of Object.values(cars)) {
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = colours.needsUpdate = states.needsUpdate = true;
     }

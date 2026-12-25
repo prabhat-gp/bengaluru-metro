@@ -19,9 +19,7 @@ void main() {
     glass = 0.0;
   vec3 colour = vColour * (0.86 + 0.22 * fractalNoise(vWorld.xz * 0.12 + vWorld.y * 0.2));
 
-  if (vWall == BATTLEMENTS) {
-    if (bay.x < 0.45 && vUv.y > 0.45) discard;
-  } else if (vWall == NICHES) {
+  if (vWall == NICHES) {
     float niche = within(bay.x, 0.28, 0.72, blur.x) * within(bay.y, 0.1, 0.7, blur.y),
       cornice = within(bay.y, 0.84, 1.2, blur.y);
     colour *= mix(0.86, (1.0 - 0.62 * niche) * (0.9 + 0.25 * cornice), detail);
@@ -53,9 +51,9 @@ void main() {
   }
 
   float open = n.y < -0.3 ? 0.55 : mix(0.6, 1.0, smoothstep(0.0, 9.0, vWorld.y));
-  vec3 light = lit(colour, n, open, 1.0),
+  vec3 light = lit(colour, n, open, sunOn(vWorld, n)),
     ray = reflect(sight, n);
-  light = mix(light, skyAt(vec3(ray.x, abs(ray.y), ray.z)), glass * (0.2 + 0.6 * pow(1.0 - max(dot(-sight, n), 0.0), 3.0)));
+  light = mix(light, mirroredSky(vec3(ray.x, abs(ray.y), ray.z)), glass * (0.2 + 0.6 * pow(1.0 - max(dot(-sight, n), 0.0), 3.0)));
 
   bool isModern = vWall == GLOW || vWall == CURTAIN || vWall == PIERS;
   vec2 room = vec2(floor(id.x / (isModern ? 4.0 : 1.0)), id.y);

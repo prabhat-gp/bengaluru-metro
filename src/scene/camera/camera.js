@@ -2,14 +2,26 @@ import * as THREE from 'three';
 import { clamp, smooth, wrapAngle } from '../math.js';
 import { makeFlight, minTilt, shiftFlight, stepFlight } from './flight.js';
 import { makeFraming } from './framing.js';
+import { makeWatch } from './watch.js';
 import { CAR, LANE, MOUTH } from '../measures.js';
 
 const BOUNDS = { west: -30000, east: 34000, north: -38000, south: 36000 },
-  NEAREST = 45, // metres
+  NEAREST = 24, // metres
   LOWEST = 3.5,
   AHEAD = 60, // metres along the line, to tell its direction
   LOOK_AHEAD = 45, // metres: where a driver looks
   CHECK_EVERY = 350, // milliseconds
+  CAREFUL = 900, // metres: from further away nothing is in the way
+  NEAR_CAMERA = 60,
+  GAP = 6, // metres between the camera and what stands around it
+  IN_CAB = 240,
+  GLIDE = 2600, // milliseconds
+  REST = 8000, // after the last touch
+  // seconds
+  CUT = 0.2, // until the picture is black, and as long until it is back
+  FIRST_SHOT = 6,
+  LOOK_BEFORE = 1.2,
+  TRY_AGAIN = 4,
   CAMERA_ANGLE = 42,
   TUNNEL_ANGLE = 58,
   CAB_ANGLE = 56;
@@ -34,6 +46,11 @@ export const newRig = () => ({
   touched: 0, // when somebody last moved the map
   busyUntil: 0,
   checkedAt: 0,
+  near: [], // what stands around the camera
+  raise: 0, // metres it is higher than wanted, to keep out of it
+  filmed: null, // the shot of the train: { run, left (seconds), turn, look, next }
+  cut: null, // to another view: { next, time }
+  darkness: 0, // of the picture, during a cut
   directedAt: 0,
   maxDistance: 110000, // more on narrow screens, so the whole district fits
   shiftX: 0, // how far the middle of the picture is moved aside for the panel, as a share of the screen
@@ -44,7 +61,7 @@ export const newRig = () => ({
 
 /** The camera: flying to a view, turning and zooming, following a train outside, through tunnels and from the driver's seat */
 export function makeCamera(world) {
-  const { screen, camera, view, clock, rig, frustum, viewProjection, focus, pixelSize, uniforms } = world,
+  const { screen, camera, view, clock, rig, frustum, viewProjection, focus, pixelSize } = world,
     { tracks, pointAt, islandOffset, positionOn, laneOf, directionOf } = world,
     HALF_TRAIN = CAR * 3,
     look = new THREE.Vector3(), // the point it looks at
@@ -164,60 +181,65 @@ export function makeCamera(world) {
     return along;
   };
 
-  const pointsOnTrain = (train, time) => {
-    const track = trackOf(train),
-      along = watched(track, positionOn(train.run, time));
-    return [-2.4, -1.2, 0, 1.2, 2.4].map((car) => {
-      const place = pointAt(track, along + car * CAR, {});
-      place.y = Math.max(1, place.y + 2.6);
-      return place;
-    });
-  };
-  // how much of the train is to be seen in each view { a, p, d }, on average over the coming seconds
-  const clearness = (train, views, seconds) => {
-    const sums = views.map(() => 0);
-    for (const second of seconds) {
-      const time = timeOf(train) + second * clock.speed,
-        points = pointsOnTrain(train, time),
-        middle = points[2],
-        heading = headingAt(trackOf(train), positionOn(train.run, time), directionOf(train.run, time));
-      const cameras = views.map(({ a, p, d }) => ({
-        x: middle.x + d * Math.sin(a + heading) * Math.cos(p),
-        y: middle.y + d * Math.sin(p),
-        z: middle.z + d * Math.cos(a + heading) * Math.cos(p),
-      }));
-      world.city.sight(points, cameras).forEach((share, i) => (sums[i] += share / seconds.length));
+  const { clearness, bestView, sunDirection, lookForShot, canGlide, judge } = makeWatch(world, {
+    timeOf,
+    trackOf,
+    headingAt,
+    watched,
+  });
+  // a clean cut to another view of the train, through a short moment of black
+  const cutTo = (next) => (rig.cut ??= { next, time: 0 });
+  const playCut = (dt) => {
+    const { cut } = rig;
+    if (!cut) return;
+    cut.time += dt;
+    if (cut.next && cut.time >= CUT) {
+      const { a, p, d } = cut.next;
+      Object.assign(view, { a, p, d });
+      Object.assign(rig, { flight: null, lift: 0, liftGoal: 0, raise: 0 });
+      cut.next = null;
     }
-    return sums;
+    rig.darkness = clamp(1 - Math.abs(cut.time - CUT) / CUT);
+    if (cut.time >= CUT * 2) rig.cut = null;
   };
-  const sunDirection = () => Math.atan2(uniforms.uSunDirection.value.x, uniforms.uSunDirection.value.z);
-  // near: a view { a, p } to stay close to. Without one the sun decides
-  const bestView = (train, { seconds = [4.5, 9], distances = [view.d], near } = {}) => {
-    const sun = wrapAngle(sunDirection() - headingOf(train)),
-      views = [0.42, 0.68, 1, 1.4, 1.85, 2.3, 2.7].flatMap((angle) =>
-        [angle, -angle].flatMap((a) => [0.2, 0.28, 0.4, 0.56].flatMap((p) => distances.map((d) => ({ a, p, d })))),
-      ),
-      clear = clearness(train, views, seconds);
-    const lost = ({ a, p, d }) =>
-      near
-        ? Math.abs(wrapAngle(a - near.a)) * 0.38 + Math.abs(p - near.p) * 0.9
-        : Math.abs(wrapAngle(a - sun)) * 0.2 + Math.abs(p - 0.27) * 1.1 + (d - distances[0]) * 0.001;
-    let best = 0,
-      most = -Infinity;
-    views.forEach((candidate, i) => {
-      const score = clear[i] * 2.6 - lost(candidate);
-      if (score > most) [best, most] = [i, score];
-    });
-    return { ...views[best], clear: clear[best] };
-  };
-  // while you only watch: if buildings hide the train, or are about to, glide to the nearest clear direction
-  const direct = (now) => {
+  // while you only watch: if something hides the train, or is about to, over to the nearest clear direction
+  const findClearView = (now) => {
     if (now - rig.directedAt < 1300) return;
     rig.directedAt = now;
     const [clear] = clearness(rig.following, [view], [0.4, 2.6]);
     if (clear >= 0.6) return;
     const better = bestView(rig.following, { seconds: [2.4, 5.5], near: view });
-    if (better.clear > clear + 0.2) goTo({ a: better.a, p: better.p }, 2600);
+    if (better.clear <= clear + 0.2) return;
+    if (canGlide(rig.following, view, better, GLIDE / 1000)) goTo({ a: better.a, p: better.p }, GLIDE);
+    else cutTo({ ...better, d: view.d });
+  };
+  // nobody does anything: the train is filmed, one shot after the other
+  const film = (dt) => {
+    const isOn =
+      world.isFilming &&
+      rig.following?.share >= 1 &&
+      !rig.flight &&
+      !rig.driverView &&
+      !rig.pointers.size &&
+      !rig.depth &&
+      !world.stopView.isShown() &&
+      performance.now() - rig.touched > REST;
+    if (!isOn || rig.filmed?.run != rig.following.run) {
+      rig.filmed = isOn ? { run: rig.following.run, left: FIRST_SHOT, turn: 0, look: null } : null;
+      return;
+    }
+    const { filmed } = rig;
+    view.a += filmed.turn * dt;
+    filmed.left -= dt;
+    if (rig.cut || filmed.left > LOOK_BEFORE) return;
+    filmed.look ??= lookForShot(rig.following);
+    const shot = (filmed.next ||= filmed.look());
+    if (shot === null || (shot && filmed.left > CUT)) return;
+    if (shot) {
+      cutTo(shot);
+      Object.assign(filmed, { turn: shot.turn });
+    }
+    Object.assign(filmed, { left: shot ? shot.seconds : TRY_AGAIN, look: null, next: null });
   };
 
   const sideOf = ({ run }, time, along, direction) => laneOf(run, time, along) * direction * run.pattern.direction;
@@ -332,25 +354,47 @@ export function makeCamera(world) {
     if (share >= 1) Object.assign(view, { x: target.x, z: target.z });
     return target;
   };
-  // keeps houses out of the way
+  // keeps the line to what you look at free, and the camera itself out of houses, trees, stations and bridges
   const checkSight = (now, { x, y, z, a }) => {
     if (now - rig.checkedAt <= CHECK_EVERY) return;
     rig.checkedAt = now;
     rig.liftGoal = 0;
-    if (world.stopView.isShown() || y <= -5) return;
-    const isOnlyWatched = rig.following && !rig.driverView && now - rig.touched > 8000 && clock.speed <= 10 && view.d < 700;
-    if (isOnlyWatched) {
-      if (!rig.flight && rig.following.share >= 1) direct(now);
-    } else if (view.d < 900 && !rig.driverView) {
-      const from = { x, y: Math.max(y, 4), z },
-        to = {
-          x: x + view.d * Math.sin(a) * Math.cos(view.p),
-          y: y + view.d * Math.sin(view.p),
-          z: z + view.d * Math.cos(a) * Math.cos(view.p),
-        },
-        height = world.city.blocked(from, to);
-      if (height) rig.liftGoal = Math.asin(Math.min(0.62, height / view.d));
+    rig.near = [];
+    if (world.stopView.isShown() || y <= -5 || view.d > CAREFUL || rig.driverView) return;
+    rig.near = world.city.boxesAround(camera.position, NEAR_CAMERA);
+    if (rig.filmed) return; // its shots have been looked at before
+    if (rig.following && now - rig.touched > 8000 && clock.speed <= 10 && view.d < 700) {
+      if (!rig.flight && !rig.cut && rig.following.share >= 1) findClearView(now);
+      return;
     }
+    const target = [{ x, y: Math.max(y, 4), z }],
+      tilts = [0, 0.12, 0.24, 0.38, 0.54, 0.72].map((more) => Math.min(1.35, view.p + more)),
+      places = tilts.map((p) => ({
+        x: x + view.d * Math.sin(a) * Math.cos(p),
+        y: y + view.d * Math.sin(p),
+        z: z + view.d * Math.cos(a) * Math.cos(p),
+      })),
+      free = world.city.sight(target, places).indexOf(1);
+    if (free > 0) rig.liftGoal = tilts[free];
+  };
+  // rises before it comes to a roof or a tree, and sinks again slowly
+  const keepOut = (dt) => {
+    const { position } = camera,
+      { near, before } = rig;
+    rig.before = { x: position.x, z: position.z };
+    let height = 0;
+    if (near.length && before) {
+      const [wayX, wayZ] = [position.x - before.x, position.z - before.z],
+        ahead = dt > 0 && Math.hypot(wayX, wayZ) < 5 ? 1 / dt : 0; // not after a cut
+      for (const seconds of [0, 0.5, 1, 1.5]) {
+        const place = { x: position.x + wayX * ahead * seconds, y: position.y, z: position.z + wayZ * ahead * seconds };
+        height = Math.max(height, world.city.heightOver(place, near, GAP));
+      }
+    }
+    const goal = Math.max(0, height - position.y);
+    rig.raise += (goal - rig.raise) * Math.min(1, dt * (goal > rig.raise ? 4 : 0.9));
+    position.y += rig.raise;
+    if (near.length) position.y = Math.max(position.y, world.city.heightOver(position, near, 1.5));
   };
   // Going below the ground, the picture dips to black, and on the other side there is only the tunnel. The city is left out, not painted over
   const changeDepth = (dt, now) => {
@@ -394,13 +438,19 @@ export function makeCamera(world) {
 
   /** Moves the camera to where it is dt seconds later. Returns whether it is below the ground */
   const update = (now, dt) => {
-    if (world.slowTurn && rig.following && !rig.flight && now - rig.touched > 2500) view.a += dt * 0.016;
     if (rig.flight) fly(dt);
     else if (!rig.pointers.size && Math.hypot(...rig.slide) > 0.3) slideOn(dt);
+
+    film(dt);
+    rig.darkness = 0;
+    playCut(dt);
 
     const cabGoal = rig.driverView && rig.following ? 1 : 0;
     rig.cabShare += (cabGoal - rig.cabShare) * Math.min(1, dt * 3.2);
     if (Math.abs(cabGoal - rig.cabShare) < 0.004) rig.cabShare = cabGoal;
+
+    // from the driver's seat the city is close, however far away the view was before
+    if (view.d > IN_CAB) view.d += (IN_CAB - view.d) * rig.cabShare;
 
     const target = targetNow(dt),
       { x, y, z, a } = target,
@@ -408,6 +458,7 @@ export function makeCamera(world) {
       ground = Math.cos(tilt);
     camera.position.set(x + view.d * Math.sin(a) * ground, y + view.d * Math.sin(tilt), z + view.d * Math.cos(a) * ground);
     camera.position.y = Math.max(camera.position.y, LOWEST);
+    keepOut(dt);
     look.set(x, y, z);
     if (rig.following) rig.lastFollowed = rig.following;
     world.stopView.step(dt, now, rig.hasJumped);
@@ -456,5 +507,7 @@ export function makeCamera(world) {
     placeOf,
     bestView,
     sunDirection,
+    lookForShot,
+    judge,
   });
 }

@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Puts the trees of trees.py into one picture. ?folder: where 0.png to 7.png are -->
+<canvas id="out" width="2048" height="1024"></canvas>
+<script type="module">
+  const context = document.getElementById('out').getContext('2d'),
+    load = async (i) => {
+      const image = new Image();
+      image.src = `${location.search.slice(1)}/${i}.png`;
+      await image.decode();
+      return image;
+    };
+  // the leaves of thin crowns are a bit see-through at their edges: grow their colour outwards, or a pale rim shows
+  for (let i = 0; i < 8; i++) {
+    const image = await load(i),
+      [x, y] = [(i % 4) * 512, i < 4 ? 0 : 512];
+    context.drawImage(image, x, y);
+  }
+  document.title = 'done';
+</script>

@@ -2,10 +2,12 @@
 
 attribute float aThing;
 varying vec3 vWorld, vNormal, vColour;
+varying float vTiles; // metres up a tiled roof, below 0 on everything else
 
 const float WATER_TANK = 1.0,
   SOLAR_PANELS = 2.0,
-  MACHINES = 3.0;
+  MACHINES = 3.0,
+  TILED_ROOF = 4.0;
 
 void main() {
   readBuilding();
@@ -16,8 +18,29 @@ void main() {
     isPanel = aThing == SOLAR_PANELS,
     isMachine = aThing == MACHINES,
     isBare = narrow < 6.0 || isShed || r < 0.12;
-  if (isBare || (isPanel || isMachine) && narrow < 13.0 || isPanel && r > 0.62 || isMachine && r < 0.4) {
+  bool isTiles = aThing == TILED_ROOF;
+  if (
+    isTiles != isTiled ||
+    isBare && !isTiles ||
+    (isPanel || isMachine) && narrow < 13.0 ||
+    isPanel && r > 0.62 ||
+    isMachine && r < 0.4
+  ) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  vTiles = -1.0;
+  if (isTiles) {
+    // the ridge runs along the longer side
+    vec3 size = vec3(max(width, depth) + 1.1, 0.8 + narrow * 0.27, narrow + 1.1),
+      p = position * size,
+      n = normalize(normal / size);
+    bool isAcross = depth > width;
+    vTiles = p.y * 1.9;
+    vColour = mix(vec3(0.34, 0.1, 0.045), vec3(0.27, 0.115, 0.07), r);
+    vWorld = vec3(aPlace.x, height - 0.12, aPlace.y) + turned(isAcross ? vec3(-p.z, p.y, p.x) : p);
+    vNormal = turned(isAcross ? vec3(-n.z, n.y, n.x) : n);
+    gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
     return;
   }
   float scale = height > 30.0 ? 2.1 : 1.0;

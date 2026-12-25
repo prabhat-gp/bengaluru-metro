@@ -135,7 +135,7 @@ const flyIntoCity = async (city, swingOut) => {
     return city.warm();
   }
   city.releaseOnDrag = true;
-  city.slowTurn = !reducedMotion;
+  city.isFilming = !reducedMotion;
   if (swingOut) {
     swingOut(await openSky());
     return city.warm();

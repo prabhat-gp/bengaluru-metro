@@ -352,6 +352,7 @@ export default {
     Light: 'रोशनी',
     Real: 'असली',
     Sunset: 'सूर्यास्त',
+    Rain: 'बारिश',
     Night: 'रात',
     'The real light comes back by itself after 2 minutes.': '2 मिनट बाद असली रोशनी अपने आप लौट आती है।',
     // the page itself

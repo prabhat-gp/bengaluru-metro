@@ -66,10 +66,13 @@ void main() {
   vFloors = max(1.0, floor((height - 0.7) / 3.2 + 0.5));
   vRoof = vec4(width * 0.5, depth * 0.5, turnedBack(uSunDirection.xz) / max(uSunDirection.y, 0.2));
   if (normal.y > 0.5) {
-    float r = random(aPlace * 0.53 + 1.0);
     bool isPlain = height > 16.0 || width * depth > 400.0;
     vUv = p.xz;
-    vTint = isShed ? shedRoofColour(r) : roofColour(isPlain ? r * 0.74 : r);
+    vTint = isShed
+      ? shedRoofColour(roofChance)
+      : isTiled
+        ? vec3(0.64, 0.36, 0.25)
+        : roofColour(isPlain ? roofChance * 0.74 : roofChance);
   } else {
     bool isSide = normal.x > 0.5;
     float along = (isSide ? position.z : position.x) + 0.5,

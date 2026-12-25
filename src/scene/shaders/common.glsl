@@ -4,7 +4,7 @@
 #define hideFromBelow() if ( uCamera . y < 0.0 ) gl_Position = vec4 ( 2.0 , 2.0 , 2.0 , 1.0 )
 
 uniform vec3 uSunDirection, uSunColour, uSkyColour, uHazeColour, uCamera;
-uniform float uNight, uHazeDensity, uTime, uShadowStrength, uMap, uExposure;
+uniform float uNight, uHazeDensity, uTime, uShadowStrength, uMap, uExposure, uRain;
 uniform sampler2D uNoise;
 uniform vec4 uCutaway; // x and z of the station that is shown cut open, 1 if there is one, height of the picture in pixels
 
@@ -27,20 +27,46 @@ vec3 skyAt(vec3 direction) {
   return colour + uSunColour * (pow(toSun, 10.0) * 0.07 + pow(toSun, 90.0) * 0.22);
 }
 
+// the sky in glass and steel: paler than the sky itself, there is always a street and a wall in it too
+vec3 mirroredSky(vec3 ray) {
+  vec3 sky = skyAt(ray);
+  return mix(sky, vec3(dot(sky, vec3(0.33, 0.42, 0.25))) * vec3(0.94, 1.0, 1.08), 0.62);
+}
+
 // open: how much of the sky the place sees. sun: 0 in the shade, 1 in the sun
 vec3 lit(vec3 colour, vec3 n, float open, float sun) {
   float direct = max(dot(n, uSunDirection), 0.0) * sun;
   vec3 ambient = mix(
     vec3(0.25, 0.235, 0.21) * (uHazeColour * 1.05 + uSunColour * 0.05),
-    mix(uSkyColour, vec3(dot(uSkyColour, vec3(0.33, 0.45, 0.22))), 0.45) * 0.62 + uHazeColour * 0.34,
+    mix(uSkyColour, vec3(dot(uSkyColour, vec3(0.33, 0.45, 0.22))), 0.62) * 0.62 + uHazeColour * 0.34,
     n.y * 0.5 + 0.5
   );
   return colour * (uSunColour * direct + ambient * open) * uExposure;
 }
 
+// Shadows on everything that is not flat ground (there they are painted, see building-shadow.vert.glsl), seen from the sun: shadows.js
+uniform highp sampler2DShadow uShadows;
+uniform mat4 uToShadows;
+uniform vec3 uShadowLook; // how strong, metres to step off a surface, size of a pixel
+float sunOn(vec3 place, vec3 n) {
+  if (uShadowLook.x < 0.01) return 1.0;
+  vec3 p = (uToShadows * vec4(place + n * uShadowLook.y, 1.0)).xyz;
+  vec2 toEdge = 0.5 - abs(p.xy - 0.5);
+  float inside = smoothstep(0.0, 0.06, min(toEdge.x, toEdge.y));
+  if (inside <= 0.0 || p.z > 1.0) return 1.0;
+  float s = uShadowLook.z,
+    light =
+      texture(uShadows, p + vec3(-0.4 * s, -1.1 * s, 0.0)) +
+      texture(uShadows, p + vec3(1.1 * s, -0.4 * s, 0.0)) +
+      texture(uShadows, p + vec3(0.4 * s, 1.1 * s, 0.0)) +
+      texture(uShadows, p + vec3(-1.1 * s, 0.4 * s, 0.0));
+  return mix(1.0, light * 0.25, inside * uShadowLook.x);
+}
+
 // the light that falls on flat ground
 vec3 groundLight() {
-  return (uSunColour * max(uSunDirection.y, 0.0) + uSkyColour * 0.8 + uHazeColour * 0.25) * uExposure;
+  vec3 sky = mix(uSkyColour, vec3(dot(uSkyColour, vec3(0.33, 0.45, 0.22))), 0.5 * (1.0 - uNight));
+  return (uSunColour * max(uSunDirection.y, 0.0) + sky * 0.8 + uHazeColour * 0.22) * uExposure;
 }
 
 // from light to colours on the screen, by day with a little more colour and contrast
@@ -52,6 +78,16 @@ vec3 toneMap(vec3 c) {
     grey = dot(c, vec3(0.3, 0.56, 0.14));
   c = max(mix(vec3(grey), c, 1.0 + 0.26 * day), 0.0);
   return mix(c, c * c * (3.0 - 2.0 * c), 0.22 * day);
+}
+
+// Wet ground is darker and mirrors the sky, most of all in puddles. puddles: 0 to 1
+vec3 wet(vec3 colour, vec3 place, float puddles) {
+  if (uRain < 0.01) return colour;
+  vec3 sight = normalize(place - uCamera),
+    sky = mirroredSky(vec3(sight.x, abs(sight.y), sight.z)) * uExposure;
+  float glancing = 0.05 + 0.95 * pow(1.0 - abs(sight.y), 4.0),
+    ripples = 0.8 + 0.4 * noise(place.xz * 3.0 + uTime * vec2(2.1, -1.7));
+  return mix(colour * (1.0 - 0.42 * uRain), sky * ripples, uRain * glancing * mix(0.18, 0.75, puddles));
 }
 
 // the haze between the camera and a place, then the tone

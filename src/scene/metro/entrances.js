@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp } from '../math.js';
-import { DECK } from '../measures.js';
+import { DECK, ORDER } from '../measures.js';
 import { makeBridge, makeEntrance, makePost, makeTower } from './station-model.js';
 import bridgeVertex from '../shaders/bridge.vert.glsl?raw';
 import solidFragment from '../shaders/solid.frag.glsl?raw';
@@ -93,7 +93,7 @@ export function makeEntrances(world) {
       mesh = new THREE.InstancedMesh(model, material, items.length);
     items.forEach((item, i) => mesh.setMatrixAt(i, setMatrix(item)));
     mesh.frustumCulled = false;
-    mesh.renderOrder = 21;
+    mesh.renderOrder = ORDER.THINGS;
     scene.add(mesh);
     return mesh;
   };

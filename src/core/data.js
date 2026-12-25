@@ -12,8 +12,11 @@ export async function loadFirst() {
 }
 
 export async function loadScene() {
-  const [base, map, roads, far] = await Promise.all([get('base.json', 'json'), get('map.bin'), get('roads.bin'), get('far.bin')]);
-  return { base, map, roads, far, landUrl: dataUrl('land.webp') };
+  const [base, map, roads, far, train] = await Promise.all([
+    get('base.json', 'json'),
+    ...['map', 'roads', 'far', 'train'].map((name) => get(`${name}.bin`)),
+  ]);
+  return { base, map, roads, far, train, landUrl: dataUrl('land.webp') };
 }
 
 export const loadNames = () => get('names.json', 'json');

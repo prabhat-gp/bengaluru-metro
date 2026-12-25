@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeSlab, makeStation } from './station-model.js';
 import { makeEntrances } from './entrances.js';
+import { ORDER } from '../measures.js';
 import { makeNameBoards } from './name-boards.js';
 import solidVertex from '../shaders/solid.vert.glsl?raw';
 import solidFragment from '../shaders/solid.frag.glsl?raw';
@@ -36,7 +37,7 @@ export function makeStations(world) {
     const slab = makeSlab(width)
       .rotateY(Math.atan2(a.dirX, a.dirZ))
       .translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-    addMesh(slab, makeMaterial(solidVertex, solidFragment, { side: THREE.DoubleSide }), 21);
+    addMesh(slab, makeMaterial(solidVertex, solidFragment, { side: THREE.DoubleSide }), ORDER.THINGS);
   }
   Object.assign(world, { platforms, platformAt, openRoof });
 
@@ -46,6 +47,12 @@ export function makeStations(world) {
     drawStations = placeCopies(makeStation(), elevated, 5200, makePlacedMaterial({ STATION: 1 }, { uOpenRoof: openRoof })),
     entrances = makeEntrances(world),
     drawNameBoards = makeNameBoards(world, elevated);
+  // with their footbridges
+  for (const { x, y, z, dirX, dirZ } of elevated) {
+    const place = { x, z, cosine: dirX, sine: dirZ };
+    world.city.addSolid({ ...place, bottom: 0, top: y + 9, halfWidth: 68, halfDepth: 17 });
+    world.city.addSolid({ ...place, bottom: y + 5.6, top: y + 9, halfWidth: 66, halfDepth: 11, isRoof: true });
+  }
   const draw = (now) => {
     drawStations();
     entrances.draw();

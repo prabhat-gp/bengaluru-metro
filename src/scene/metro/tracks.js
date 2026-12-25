@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { CONCRETE, DARK, LINE_COLOUR, PALE, STEEL, box, linearColour, merge } from '../geometry.js';
 import { bendAlong, findStretches, makeSection, makeSectionMesh, makeStrip, perPiece } from './pieces.js';
-import { LANE, PIECE } from '../measures.js';
+import { LANE, ORDER, PIECE } from '../measures.js';
 import { CROSSOVER, sideShare } from './turns.js';
 import { makeCuts } from './cuts.js';
 import deckVertex from '../shaders/deck.vert.glsl?raw';
 import deckFragment from '../shaders/deck.frag.glsl?raw';
+import railingFragment from '../shaders/railing.frag.glsl?raw';
 import shadowVertex from '../shaders/deck-shadow.vert.glsl?raw';
 
 const TRACK_BED = 1, // what a surface is made of, for the shader
@@ -16,14 +17,20 @@ const TRACK_BED = 1, // what a surface is made of, for the shader
   LONGEST = 50, // pieces in one mesh
   RADIUS = 330, // metres around the middle of a mesh, to find out whether it is in sight
   NEAR = 1100,
+  RAILINGS = 700 + RADIUS / 2, // metres: from further away they are too thin to see
   PIER_EVERY = 28,
   CROSSOVER_PIECE = 5;
 
 const viaduct = makeSection([
-    [-4.75, -0.35, -4.75, 1.2, PALE, PARAPET],
-    [-4.8, 1.2, -4.45, 1.2, LINE_COLOUR],
-    [-4.8, 0.95, -4.8, 1.2, LINE_COLOUR],
-    [-4.5, 1.2, -4.5, 0, CONCRETE],
+    [-4.75, -0.35, -4.75, 0.78, PALE, PARAPET],
+    [-4.78, 0.78, -4.78, 0.92, LINE_COLOUR],
+    [-4.8, 0.92, -4.8, 1.04, PALE],
+    [-4.8, 1.04, -4.45, 1.04, PALE],
+    [-4.45, 1.04, -4.45, 0.9, PALE],
+    [-4.5, 0.9, -4.5, 0, CONCRETE],
+    [-4.44, 0.8, -4.44, 0.73, DARK],
+    [-4.44, 0.66, -4.44, 0.6, DARK],
+    [-4.44, 0.52, -4.44, 0.42, DARK],
     [-4.5, 0, -3.8, 0, CONCRETE],
     [-3.8, 0.5, -3.5, 0.5, YELLOW],
     [-3.8, 0, -3.8, 0.5, YELLOW],
@@ -41,15 +48,24 @@ const viaduct = makeSection([
     [3.5, 0.5, 3.8, 0.5, YELLOW],
     [3.8, 0.5, 3.8, 0, YELLOW],
     [3.8, 0, 4.5, 0, CONCRETE],
-    [4.5, 0, 4.5, 1.2, CONCRETE],
-    [4.45, 1.2, 4.8, 1.2, LINE_COLOUR],
-    [4.8, 1.2, 4.8, 0.95, LINE_COLOUR],
-    [4.75, 1.2, 4.75, -0.35, PALE, PARAPET],
+    [4.44, 0.42, 4.44, 0.52, DARK],
+    [4.44, 0.6, 4.44, 0.66, DARK],
+    [4.44, 0.73, 4.44, 0.8, DARK],
+    [4.5, 0, 4.5, 0.9, CONCRETE],
+    [4.45, 0.9, 4.45, 1.04, PALE],
+    [4.45, 1.04, 4.8, 1.04, PALE],
+    [4.8, 1.04, 4.8, 0.92, PALE],
+    [4.78, 0.92, 4.78, 0.78, LINE_COLOUR],
+    [4.75, 0.78, 4.75, -0.35, PALE, PARAPET],
     [4.75, -0.35, 2.4, -0.95, CONCRETE],
     [2.4, -0.95, 1.8, -2.4, CONCRETE],
     [1.8, -2.4, -1.8, -2.4, CONCRETE],
     [-1.8, -2.4, -2.4, -0.95, CONCRETE],
     [-2.4, -0.95, -4.75, -0.35, CONCRETE],
+  ]),
+  railings = makeSection([
+    [-4.62, 1.02, -4.62, 2.02, STEEL],
+    [4.62, 2.02, 4.62, 1.02, STEEL],
   ]),
   farViaduct = makeSection([
     [-4.75, -0.35, -4.75, 0.6, PALE],
@@ -88,19 +104,24 @@ const eachCorner = (geometry, change) => {
   return geometry;
 };
 const makePier = () => {
-  const shaft = eachCorner(new THREE.CylinderGeometry(1.02, 1.12, 1, 10, 1, true).translate(0, 0.5, 0), (x, y, z) => [
-      x,
-      y < 0.5 ? -99 : -4.2, // down to the ground
-      z,
-    ]),
-    head = eachCorner(new THREE.CylinderGeometry(1, 1, 1, 4, 1).rotateY(Math.PI / 4), (x, y, z) =>
-      y > 0 ? [Math.sign(x) * 1.25, -2.4, Math.sign(z) * 2.9] : [Math.sign(x), -4.3, Math.sign(z)],
-    );
-  head.computeVertexNormals();
-  return merge([
-    [shaft, CONCRETE],
-    [head, CONCRETE],
-  ]);
+  // from the ground (-99) up it opens like a cup, wider across the track than along it
+  const outline = [
+      [1.06, -99],
+      [1.06, -6.2],
+      [1.12, -5.4],
+      [1.34, -4.6],
+      [1.72, -3.8],
+      [2.15, -3.2],
+      [2.3, -3],
+      [2.3, -2.62],
+      [0, -2.62],
+    ].map(([radius, y]) => new THREE.Vector2(radius, y)),
+    pier = eachCorner(new THREE.LatheGeometry(outline, 20), (x, y, z) =>
+      y > -6 && y < -1 ? [x * 0.72, y, z * 1.12] : [x, y, z],
+    ),
+    bearings = [-1, 1].map((z) => [box(0.8, 0.24, 0.6, 0, -2.5, z), DARK]);
+  pier.computeVertexNormals();
+  return merge([[pier, CONCRETE], ...bearings]);
 };
 const makeBuffer = (lane) =>
   merge([
@@ -114,12 +135,25 @@ const makeBuffer = (lane) =>
 
 /** What the lines run on: viaducts with their piers, open cuts, the rails where trains change sides, and the end of the track */
 export function makeTracks(world) {
-  const { network, makeMaterial, makeShadowMaterial, placeCopies, camera, view, frustum, sphere, uniforms } = world,
+  const {
+      network,
+      makeMaterial,
+      makeShadowMaterial,
+      throwShadow,
+      makePlacedMaterial,
+      placeCopies,
+      camera,
+      view,
+      frustum,
+      sphere,
+      uniforms,
+    } = world,
     { tracks, pointAt, laneAt, stationIndex, lineIds } = world,
     shadowMaterial = makeShadowMaterial(shadowVertex),
     chunks = []; // { x, z, near, far, shadow }: meshes for each distance
-  const makeDeckMaterial = (colour) =>
-    makeMaterial(deckVertex, deckFragment, { side: THREE.DoubleSide }, { uLineColour: { value: colour } });
+  const makeDeckMaterial = (colour, fragment = deckFragment, options = {}) =>
+    makeMaterial(deckVertex, fragment, { side: THREE.DoubleSide, ...options }, { uLineColour: { value: colour } });
+  const railingMaterial = makeDeckMaterial(linearColour('#fff'), railingFragment, { alphaToCoverage: true }); // thin, without flicker
   const middleOf = ({ points }, from, to) => {
     const [x, z] = points[(from + to) >> 1];
     return { x, z };
@@ -150,10 +184,19 @@ export function makeTracks(world) {
       const pieces = bendDeck(track, from, to);
       chunks.push({
         ...middleOf(track, from, to),
-        near: makeSectionMesh(world, viaduct, pieces, material, 21),
-        far: makeSectionMesh(world, farViaduct, pieces, material, 21),
+        near: throwShadow(makeSectionMesh(world, viaduct, pieces, material, ORDER.TRACKS)),
+        far: throwShadow(makeSectionMesh(world, farViaduct, pieces, material, ORDER.TRACKS)),
+        railings: makeSectionMesh(world, railings, pieces, railingMaterial, ORDER.RAILINGS),
         shadow: makeSectionMesh(world, viaductShadow, pieces, shadowMaterial, 5),
       });
+    }
+  };
+  // for the camera, which keeps out of them
+  const addSolids = (track) => {
+    for (let along = 10; along < track.length; along += 20) {
+      const { x, y, z, dirX, dirZ } = placeAt(track, along, along + 4);
+      if (y > 2)
+        world.city.addSolid({ x, z, bottom: y - 2.5, top: y + 4.5, halfWidth: 10, halfDepth: 5, cosine: dirX, sine: dirZ });
     }
   };
   const addPiers = (track) => {
@@ -169,7 +212,7 @@ export function makeTracks(world) {
       material = makeDeckMaterial(linearColour('#fff'));
     for (const [from, to] of findStretches(track, (i) => track.lengths[i] > start && track.lengths[i] < end, LONGEST)) {
       const pieces = bendDeck(track, from, to, FLYOVER.height),
-        mesh = makeSectionMesh(world, flyover, pieces, material, 21);
+        mesh = makeSectionMesh(world, flyover, pieces, material, ORDER.TRACKS);
       chunks.push({
         ...middleOf(track, from, to),
         near: mesh,
@@ -181,6 +224,7 @@ export function makeTracks(world) {
   const cuts = Object.values(tracks).flatMap((track) => {
     addViaducts(track);
     addPiers(track);
+    addSolids(track);
     return makeCuts(world, track);
   });
   addFlyover();
@@ -232,7 +276,7 @@ export function makeTracks(world) {
       if (back.y > 5) buffers.push({ ...back, dirX: -back.dirX, dirZ: -back.dirZ });
     }
   const copies = [
-    placeCopies(makePier(), piers, 2600),
+    placeCopies(makePier(), piers, 2600, makePlacedMaterial({ PIER: 1 })),
     placeCopies(merge([[box(5.06, 0.02, 1.7, 0, 0.29, 0), DARK]]), beds, 1600),
     placeCopies(merge([-0.71, 0.71].map((z) => [box(5.06, 0.1, 0.14, 0, 0.29, z), STEEL])), rails, 900),
     placeCopies(makeBuffer(LANE), buffers, 2600),
@@ -254,6 +298,7 @@ export function makeTracks(world) {
         away = Math.hypot(chunk.x - camera.position.x, chunk.z - camera.position.z);
       chunk.near.visible = chunk.far.visible = false;
       chunk[away < NEAR ? 'near' : 'far'].visible = isVisible;
+      if (chunk.railings) chunk.railings.visible = isVisible && away < RAILINGS;
       chunk.shadow.visible = isVisible && away < 3400 && uniforms.uNight.value < 0.9;
     }
     for (const drawCopies of copies) drawCopies();

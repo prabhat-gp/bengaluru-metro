@@ -5,6 +5,8 @@ attribute vec4 aSize; // width, depth, direction, height, each from 0 to 1
 float width, depth, height, turnCosine, turnSine;
 vec2 chance; // two random numbers for each building
 bool isShed; // a wide and low one
+bool isTiled; // with a sloping roof, close by
+float roofChance;
 
 void readBuilding() {
   width = aSize.x * aSize.x * 160.0;
@@ -14,7 +16,10 @@ void readBuilding() {
   turnCosine = cos(angle);
   turnSine = sin(angle);
   chance = vec2(random(aPlace * 0.37), random(aPlace.yx * 0.71 + 3.0));
+  roofChance = random(aPlace * 0.53 + 1.0);
   isShed = width * depth > 650.0 && height < 12.0 && chance.y > 0.3;
+  isTiled =
+    !isShed && height < 13.0 && width * depth < 330.0 && min(width, depth) > 5.0 && roofChance > 0.74 && roofChance < 0.88;
 }
 
 // from the directions of the building to those of the map, and back

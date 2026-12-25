@@ -11,7 +11,10 @@ void main() {
   vec3 middle = position.x < 0.5 ? aStart : aEnd;
   vec2 direction = position.x < 0.5 ? aDirections.xy : aDirections.zw;
   vec3 sideways = vec3(-direction.y, 0.0, direction.x);
-  vWorld = middle + sideways * position.z + vec3(0.0, position.y > 0.7 ? mix(position.y, 0.7, aAtStation) : position.y, 0.0);
+  vWorld =
+    middle +
+    sideways * position.z +
+    vec3(0.0, position.y > 0.7 && abs(position.z) > 4.4 ? mix(position.y, 0.7, aAtStation) : position.y, 0.0);
   if (position.y < -1.5 && middle.y < 5.0) vWorld.y = min(vWorld.y, 0.0);
   vWorld.y = max(vWorld.y, 0.0);
   vNormal = sideways * normal.z + vec3(0.0, normal.y, 0.0);

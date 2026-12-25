@@ -43,7 +43,7 @@ export function makeStopView(world) {
       along = hall ? (track.lengths[hall.middle] - track.stationAt[station]) * direction : 0;
     return isIsland
       ? { camera: put(along + 9, 3.4, 3.95), look: put(along - 2, -3.6, 1.35) }
-      : { camera: put(along + 9, 9.2, 3.95), look: put(along, 3.4, 1.35) };
+      : { camera: put(along + 9, 8.2, 3.7), look: put(along + 1.6, 3, 1.35) };
   };
   // from wherever no building is in the way. middle: the part of the platform to look at, in metres from its middle; along: where to stand
   const lookFrom = (put, middle, along) => {

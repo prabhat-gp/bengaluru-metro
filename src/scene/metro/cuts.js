@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LINE_COLOUR, CONCRETE, PALE, STEEL, box, merge } from '../geometry.js';
-import { MOUTH } from '../measures.js';
+import { MOUTH, OPENING, ORDER } from '../measures.js';
 import { bendAlong, findStretches, makeSection, makeSectionMesh, makeStrip } from './pieces.js';
 import openingVertex from '../shaders/opening.vert.glsl?raw';
 import emptyFragment from '../shaders/empty.frag.glsl?raw';
@@ -37,8 +37,8 @@ const inside = makeSection([
   opening = makeStrip(4.6);
 
 /**
- * Where a line goes below the ground: an open cut with concrete walls that gets deeper until the tunnel begins. The ground's depth is taken
- * away in the opening, so the cut and the train in it show there and nowhere else: the edge of the ground hides the rest.
+ * Where a line goes below the ground: an open cut with concrete walls that gets deeper until the tunnel begins. The ground is not drawn in
+ * the opening, so the cut and the train in it show there and nowhere else.
  * Returns { x, z, meshes } for each, and notes the mouths of the tunnels on the track.
  */
 export const makeCuts = (world, track) => {
@@ -46,8 +46,17 @@ export const makeCuts = (world, track) => {
     { points, lengths, heights, colour } = track,
     side = THREE.DoubleSide,
     uLineColour = { value: colour },
-    openingMaterial = makeMaterial(openingVertex, emptyFragment, { colorWrite: false, depthFunc: THREE.AlwaysDepth, side }),
-    cutMaterial = makeMaterial(cutVertex, cutFragment, { side }, { uLineColour });
+    openingMaterial = makeMaterial(openingVertex, emptyFragment, {
+      colorWrite: false,
+      depthWrite: false,
+      side,
+      stencilWrite: true,
+      stencilRef: OPENING,
+      stencilZPass: THREE.ReplaceStencilOp,
+    }),
+    inOpening = { side, stencilWrite: true, stencilRef: OPENING, stencilFuncMask: OPENING, stencilFunc: THREE.EqualStencilFunc },
+    rimMaterial = makeMaterial(cutVertex, cutFragment, { side }, { uLineColour }),
+    cutMaterial = makeMaterial(cutVertex, cutFragment, inOpening, { uLineColour });
 
   // a wall with an arch, and a look into the lit tunnel worked out for every point, without drawing the tunnel
   const makeMouth = ([x, z], bottom, [dirX, dirZ]) => {
@@ -63,10 +72,10 @@ export const makeCuts = (world, track) => {
     return [
       addMesh(
         new THREE.PlaneGeometry(10.4, height).translate(0, height / 2, 0),
-        makeMaterial(mouthVertex, mouthFragment, { side }, place),
-        4.3,
+        makeMaterial(mouthVertex, mouthFragment, inOpening, place),
+        ORDER.IN_OPENING,
       ),
-      addMesh(top, makeMaterial(mouthTopVertex, solidFragment, { side }, { ...place, uLineColour }), 21),
+      addMesh(top, makeMaterial(mouthTopVertex, solidFragment, { side }, { ...place, uLineColour }), ORDER.TRACKS),
     ];
   };
   const isInCut = (i) => Math.min(heights[i], heights[i + 1]) > MOUTH && heights[i] < 0.9;
@@ -79,9 +88,9 @@ export const makeCuts = (world, track) => {
       length = Math.hypot(next[0] - x, next[1] - z),
       pieces = bendAlong(track, from, to),
       meshes = [
-        makeSectionMesh(world, opening, pieces, openingMaterial, 4),
-        makeSectionMesh(world, inside, pieces, cutMaterial, 4.2),
-        makeSectionMesh(world, rim, pieces, cutMaterial, 21),
+        makeSectionMesh(world, opening, pieces, openingMaterial, ORDER.OPENING),
+        makeSectionMesh(world, inside, pieces, cutMaterial, ORDER.IN_OPENING),
+        makeSectionMesh(world, rim, pieces, rimMaterial, ORDER.TRACKS),
         ...makeMouth([x, z], heights[mouth], [(next[0] - x) / length, (next[1] - z) / length]),
       ];
     track.mouths.push({ at: lengths[mouth], direction: goesDown ? 1 : -1 });

@@ -75,7 +75,7 @@ const HIGH = 7, // metres above the ground: on a viaduct
   MIDDLE = { x: 3200, z: 100 },
   MG_ROAD = { x: 1476, z: 22, d: 700, p: 0.3, a: 1.1 },
   CLEAR_OF_ROOF = 20, // seconds after a station
-  BESIDE = { d: 48, p: 0.13 }, // close to the train
+  BESIDE = { distances: [48, 60], tilts: [0.13, 0.2, 0.3, 0.45], seconds: [0, 1] }, // close to the train
   SHORTEST_SWING = 1600, // milliseconds
   LONGEST_SWING = 3800;
 let flightId = 0;
@@ -136,7 +136,8 @@ export const startAtTrain = async () => {
       await pause(0);
     }
     to = viewOf(target.train);
-    from = { ...BESIDE, a: Math.sign(to.a) * 0.3 };
+    const { a, p, d } = scene.bestView(target.train, { ...BESIDE, near: { a: Math.sign(to.a) * 0.42, p: 0.13 } });
+    from = { a, p, d };
     scene.follow(target.train);
     scene.following.share = 1; // there already
   }

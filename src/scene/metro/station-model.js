@@ -5,6 +5,7 @@ const LENGTH = 132, // metres
   HALF = LENGTH / 2,
   WHITE = [0.72, 0.73, 0.74],
   ALONG = [-56, -28, 0, 28, 56], // where the columns stand
+  POSTS = Array.from({ length: 11 }, (_, i) => i * 12 - 60), // where the roof stands on
   GROUND = -99; // far below: such points are drawn on the ground
 
 // a curved roof with a strip of glass every few metres
@@ -61,18 +62,21 @@ const makePlatform = (side) => {
     [box(LENGTH, 0.05, 0.42, 0, 1.06, side * 4.35), [0.5, 0.38, 0.07]],
     [box(LENGTH, 1.25, 0.16, 0, 1.7, side * 8.45), [0.6, 0.61, 0.6]],
     [box(LENGTH, 0.4, 0.2, 0, 2.35, side * 8.45), LINE_COLOUR, 0.25],
-    [box(LENGTH, 0.35, 0.3, 0, 5.55, side * 8.5), STEEL],
-    [box(100, 0.12, 0.5, 0, 4.9, side * 5.8), [1, 0.95, 0.85], 1], // lamps
     ...makeStairwell(side, -1),
     ...makeStairwell(side, 1),
   ];
   for (const x of [-50, -18, -6, 6, 18, 50])
     parts.push([box(2.4, 0.07, 0.5, x, 1.52, side * 8.05), STEEL], [box(2.2, 0.42, 0.08, x, 1.28, side * 8.05), STEEL]); // benches
-  for (let x = -60; x <= 60; x += 12)
-    parts.push([box(0.34, 5.2, 0.34, x, 3.4, side * 8.45), WHITE], [box(0.26, 0.26, 5.2, x, 5.6, side * 6), WHITE]);
+  for (const x of POSTS) parts.push([box(0.34, 5.2, 0.34, x, 3.4, side * 8.45), WHITE]);
   for (const x of ALONG) parts.push([columnDown(x, side * 6.1), CONCRETE]);
   return parts;
 };
+
+const makeRoofFrame = (side) => [
+  [box(LENGTH, 0.35, 0.3, 0, 5.55, side * 8.5), STEEL],
+  [box(100, 0.12, 0.5, 0, 4.9, side * 5.8), [1, 0.95, 0.85], 1], // lamps
+  ...POSTS.map((x) => [box(0.26, 0.26, 5.2, x, 5.6, side * 6), WHITE]),
+];
 
 /** A station on a viaduct: two platforms, the hall below them and the roof */
 export const makeStation = () => {
@@ -85,12 +89,14 @@ export const makeStation = () => {
       [box(70, 1.7, 18.5, 0, -3.55, 0), GLASS],
       [box(74.3, 0.45, 18.6, 0, -1.72, 0), LINE_COLOUR, 0.2],
     ]),
-    roof = makeRoof(),
+    roof = [merge([...makeRoofFrame(-1), ...makeRoofFrame(1)]), makeRoof()],
     geometry = new THREE.BufferGeometry();
   for (const [name, { itemSize }] of Object.entries(body.attributes)) {
-    const numbers = [body, roof].flatMap(({ attributes }) => [...attributes[name].array]);
+    const numbers = [body, ...roof].flatMap(({ attributes }) => [...attributes[name].array]);
     geometry.setAttribute(name, floats(numbers, itemSize));
   }
+  const isRoof = (_, i) => (i < body.attributes.position.count ? 0 : 1);
+  geometry.setAttribute('aRoof', floats(Array.from({ length: geometry.attributes.position.count }, isRoof), 1));
   return geometry;
 };
 

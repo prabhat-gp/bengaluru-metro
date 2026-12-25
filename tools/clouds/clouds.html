@@ -1,0 +1,139 @@
+<!doctype html>
+<!-- Computes the clouds around the city once, as src/pictures/clouds.webp. Open it with ?small for a quick look. See tools/README.md -->
+<canvas id="out"></canvas>
+<script type="module">
+  const small = location.search.includes('small'),
+    W = small ? 1024 : 3072,
+    H = W / 8,
+    N = 64; // the noise is a cube with so many points along each side
+  const canvas = document.getElementById('out');
+  Object.assign(canvas, { width: W, height: H * 2 });
+  const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
+
+  // red: soft hills, green: billows (the distance to random points, turned around), both fit to themselves at the edges
+  let seed = 77;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const hills = (n) => {
+    const v = Float32Array.from({ length: n ** 3 }, random),
+      at = (x, y, z) => v[((x + n) % n) + ((y + n) % n) * n + ((z + n) % n) * n * n],
+      s = (t) => t * t * (3 - 2 * t);
+    return (x, y, z) => {
+      const [i, j, k] = [x * n, y * n, z * n].map(Math.floor),
+        [u, w, q] = [s(x * n - i), s(y * n - j), s(z * n - k)],
+        l = (a, b, t) => a + (b - a) * t;
+      return l(
+        l(l(at(i, j, k), at(i + 1, j, k), u), l(at(i, j + 1, k), at(i + 1, j + 1, k), u), w),
+        l(l(at(i, j, k + 1), at(i + 1, j, k + 1), u), l(at(i, j + 1, k + 1), at(i + 1, j + 1, k + 1), u), w),
+        q,
+      );
+    };
+  };
+  const billows = (n) => {
+    const p = Float32Array.from({ length: n ** 3 * 3 }, random);
+    return (x, y, z) => {
+      const [i, j, k] = [x * n, y * n, z * n].map(Math.floor);
+      let least = 9;
+      for (let a = -1; a < 2; a++)
+        for (let b = -1; b < 2; b++)
+          for (let c = -1; c < 2; c++) {
+            const at = (((i + a + n) % n) + ((j + b + n) % n) * n + ((k + c + n) % n) * n * n) * 3,
+              d = (i + a + p[at] - x * n) ** 2 + (j + b + p[at + 1] - y * n) ** 2 + (k + c + p[at + 2] - z * n) ** 2;
+            if (d < least) least = d;
+          }
+      return 1 - Math.min(1, Math.sqrt(least));
+    };
+  };
+  const [h4, h8, h16, b4, b8, b16] = [hills(4), hills(8), hills(16), billows(4), billows(8), billows(16)],
+    cube = new Uint8Array(N ** 3 * 2);
+  for (let z = 0, at = 0; z < N; z++)
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const p = [x / N, y / N, z / N];
+        cube[at++] = 255 * (h4(...p) * 0.55 + h8(...p) * 0.3 + h16(...p) * 0.15);
+        cube[at++] = 255 * (b4(...p) * 0.55 + b8(...p) * 0.3 + b16(...p) * 0.15);
+      }
+  gl.bindTexture(gl.TEXTURE_3D, gl.createTexture());
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG8, N, N, N, 0, gl.RG, gl.UNSIGNED_BYTE, cube);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+
+  const program = gl.createProgram();
+  for (const [type, text] of [
+    [
+      gl.VERTEX_SHADER,
+      `#version 300 es
+      void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`,
+    ],
+    [
+      gl.FRAGMENT_SHADER,
+      `#version 300 es
+      precision highp float; precision highp sampler3D;
+      uniform sampler3D uNoise; out vec4 colour;
+      const float W = float(${W}), H = float(${H}), BASE = 1100.0, TOP = 5200.0;
+      float density(vec3 p) {
+        float high = (p.y - BASE) / (TOP - BASE);
+        if (high < 0.0 || high > 1.0) return 0.0;
+        // where clouds stand, and how tall each one gets
+        vec2 q = p.xz + (texture(uNoise, vec3(p.xz / 5200.0, 0.1).xzy).rg - 0.5) * 900.0;
+        float cover = texture(uNoise, vec3(q.x / 31000.0, 0.31, q.y / 31000.0)).r * 0.5 + texture(uNoise, vec3(q.x / 15000.0, 0.77, q.y / 15000.0)).g * 0.5;
+        float amount = smoothstep(0.5, 0.73, cover) * smoothstep(7000.0, 15000.0, length(p.xz - 5200.0)); // none right above
+        if (amount <= 0.0) return 0.0;
+        float dome = amount - high * high * 1.0 - high * 0.12; // a flat base and a round top
+        if (dome <= 0.0) return 0.0;
+        float big = texture(uNoise, p / 7600.0).g, middle = texture(uNoise, p / 3300.0 + 0.2).g, fine = texture(uNoise, p / 1300.0 + 0.3).g, finest = texture(uNoise, p / 520.0 + 0.6).g;
+        float wear = 0.35 + 0.65 * smoothstep(0.0, 0.25, high);
+        float d = min(dome * 1.9, 0.82) * smoothstep(0.0, 0.03, high) - wear * ((1.0 - big) * 0.36 + (1.0 - middle) * 0.38 + (1.0 - fine) * 0.24 + (1.0 - finest) * 0.13);
+        return clamp(d * 5.0, 0.0, 1.0) * 0.006;
+      }
+      float reach(vec3 p, vec3 way) { // how much light comes through from there
+        float sum = 0.0, step = 45.0, at = 25.0;
+        for (int i = 0; i < 6; i++) { sum += density(p + way * at) * step; at += step; step *= 1.55; }
+        return exp(-sum * 0.75) * 0.72 + exp(-sum * 0.16) * 0.28;
+      }
+      void main() {
+        bool isUpper = gl_FragCoord.y >= H; // the upper half: light from the left, the right and above. The lower one: how thick, from the front, from behind
+        vec2 uv = vec2(gl_FragCoord.x / W, (gl_FragCoord.y - (isUpper ? H : 0.0)) / H);
+        float turn = uv.x * 6.2831853, rise = pow(uv.y, 1.5) * 1.0 + 0.004;
+        vec3 way = vec3(cos(turn) * cos(rise), sin(rise), sin(turn) * cos(rise)), right = vec3(-sin(turn), 0.0, cos(turn));
+        float from = BASE / way.y, to = min(TOP / way.y, from + 24000.0), light = 1.0;
+        if (from > 42000.0) { colour = vec4(0.0, 0.0, 0.0, 1.0); return; }
+        const int STEPS = 220;
+        float step = (to - from) / float(STEPS), at = from + step * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        vec3 a = vec3(0.0), b = vec3(0.0);
+        for (int i = 0; i < STEPS && light > 0.015; i++, at += step) {
+          vec3 p = way * at; p.xz += 5200.0;
+          float d = density(p);
+          if (d <= 0.0) continue;
+          float stay = exp(-d * step), part = light * (1.0 - stay);
+          if (isUpper) a += part * vec3(reach(p, normalize(-right + vec3(0.0, 0.25, 0.0))), reach(p, normalize(right + vec3(0.0, 0.25, 0.0))), reach(p, vec3(0.0, 1.0, 0.0)));
+          else b += part * vec3(1.0, reach(p, normalize(-way + vec3(0.0, 0.3, 0.0))), reach(p, way));
+          light *= stay;
+        }
+        vec3 c = isUpper ? a : b;
+        float thick = 1.0 - light, fade = 1.0 - smoothstep(24000.0, 42000.0, from);
+        if (thick > 0.001) { if (isUpper) c /= thick; else c = vec3(thick * fade, c.gb / thick); }
+        else c = isUpper ? vec3(0.5) : vec3(0.0, 0.6, 0.4); // so the edges do not turn dark
+        colour = vec4(sqrt(clamp(c, 0.0, 1.0)), 1.0);
+      }`,
+    ],
+  ]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, text);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  gl.useProgram(program);
+  gl.viewport(0, 0, W, H * 2);
+  gl.enable(gl.SCISSOR_TEST);
+  const TILE = 128; // small pieces, so the computer stays usable
+  for (let y = 0; y < H * 2; y += TILE)
+    for (let x = 0; x < W; x += TILE) {
+      gl.scissor(x, y, TILE, TILE);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+  document.title = 'done';
+</script>

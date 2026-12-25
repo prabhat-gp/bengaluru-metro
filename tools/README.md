@@ -89,6 +89,20 @@ After `build_net.py`, `python tools/build_city.py WORK OUT` builds the city in a
 
 Results of slow steps stay in WORK as `shapes.pkl`, `streets.pkl` and `buses.npz`: delete them after downloading new data. `land.webp`, the colours of the land far away, was made once from Sentinel-2 pictures.
 
+## Trains, trees and clouds
+
+They are computed once, so the app only has to draw them. Trains and trees need [Blender](https://www.blender.org) 4.5:
+
+```bash
+Blender --background --factory-startup --python tools/blender/train.py            # writes public/data/train.bin
+Blender --background --factory-startup --python tools/blender/trees.py -- FOLDER  # eight pictures
+```
+
+With `npm run dev` running, these pages draw one picture and set their title to "done". Save the canvas as WebP in `src/pictures/`:
+
+- `/tools/blender/join-trees.html?/FOLDER` joins the eight pictures of the trees (`trees.webp`). FOLDER is inside the project for this.
+- `/tools/clouds/clouds.html` computes the clouds, in some minutes (`clouds.webp`).
+
 ## Sources and licences
 
 | Data                                  | Source                                                                                                          | Licence                            |
