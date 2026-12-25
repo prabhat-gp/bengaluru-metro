@@ -327,7 +327,7 @@ body:not(.city-ready) #view,
   position: fixed;
   right: 20px;
   top: 76px;
-  width: 316px;
+  width: 332px;
   max-height: calc(100% - 92px);
   overflow-y: auto;
   padding: 18px;
@@ -339,6 +339,9 @@ body:not(.city-ready) #view,
 }
 #time-popup > * + * {
   margin-top: 14px;
+}
+#time-popup .choice button {
+  flex: 1 1 auto; /* as wide as its word needs: five of them are tight in Kannada */
 }
 .time-head {
   display: flex;
