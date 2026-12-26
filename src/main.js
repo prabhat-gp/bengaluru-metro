@@ -55,6 +55,7 @@ const loadData = async () => {
     } catch (error) {
       console.warn('Not loaded:', error.message);
       await languageReady;
+      endIntro();
       await askToRetry();
     }
 };
@@ -162,10 +163,10 @@ async function startCity() {
     fonts = loadMapFonts();
   await Promise.race([fonts, pause(1500)]);
   await introReady; // building the city holds the page up
-  const city = makeScene($('view'), $('labels'), { net, ...data, names }, planner, dataUrl);
+  const city = await makeScene($('view'), $('labels'), { net, ...data, names }, planner, dataUrl);
   setScene(city);
   if (isIntroOn() && state.view == 'home') loadFirstHouses();
-  await Promise.race([new Promise((resolve) => (city.on.land = resolve)), pause(6000)]);
+  await Promise.race([city.isLandThere, pause(6000)]);
   city.on.avoid = isCovered;
   city.on.pick = onPick;
   layout();

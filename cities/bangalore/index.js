@@ -15,7 +15,16 @@ export default {
   ],
   script: { family: 'Kannada', letter: 'ಕ' },
   metro: METRO,
-  // of the first sight, for the opening
+  // the flight at the start of a visit, for landscape and portrait screens, and what is shown where it cannot play
+  film: Object.fromEntries(
+    ['day', 'dusk', 'night'].map((sky) => [
+      sky,
+      {
+        wide: new URL(`./film/${sky}-wide.mp4`, import.meta.url).href,
+        tall: new URL(`./film/${sky}-tall.mp4`, import.meta.url).href,
+      },
+    ]),
+  ),
   opening: Object.fromEntries(
     ['day', 'dusk', 'night'].map((sky) => [sky, new URL(`./pictures/${sky}.webp`, import.meta.url).href]),
   ),

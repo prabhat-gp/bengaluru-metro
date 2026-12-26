@@ -14,7 +14,8 @@
 | `build.json`  | For `tools/build_airport_town.py`: what to draw around the airport                      |
 | `areas.js`    | Lawns, squares and parked vehicles around them                                          |
 | `vehicles.js` | Buses, autos and cars, and how often each is seen                                       |
-| `pictures/`   | The city from above, for the opening: day, dusk and night                               |
+| `film/`       | The flight at the start of a visit: day, dusk and night, for wide and tall screens      |
+| `pictures/`   | Where the film cannot play: its last view as a picture                                  |
 
 Places are in metres from the middle of the city: x to the east, z to the south.
 Nothing in this folder may import `src/core/city.js` or `src/core/city-scene.js`: they import this folder.

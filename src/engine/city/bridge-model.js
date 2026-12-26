@@ -97,10 +97,3 @@ export const deck = (b, bridge, { colour = [0.5, 0.49, 0.46], thick = 2.2, pier 
   }
   return rows;
 };
-/** Cables from a point high up on a tower down to the road: from { x, y, z } to places on it */
-export const cable = (b, [ax, ay, az], [bx, by, bz], colour = [0.75, 0.75, 0.73], thick = 0.16) => {
-  const long = Math.hypot(bx - ax, bz - az) || 1,
-    [sx, sz] = [(-(bz - az) / long) * thick, ((bx - ax) / long) * thick];
-  b.quad([[ax - sx, ay, az - sz], [bx - sx, by, bz - sz], [bx + sx, by, bz + sz], [ax + sx, ay, az + sz]], colour); // prettier-ignore
-  b.quad([[ax, ay - thick, az], [bx, by - thick, bz], [bx, by + thick, bz], [ax, ay + thick, az]], colour); // prettier-ignore
-};

@@ -54,11 +54,14 @@ const makeScreens = ({ makeMaterial, addMesh, groundPaint }) => {
   return { blackout: add(blackoutFragment, 999, { uOpacity }), uOpacity, backdrop: add(backdropFragment, -100) };
 };
 
+const pause = () => new Promise((resolve) => setTimeout(resolve, 4));
+
 /**
  * The 3D view: puts its parts together, draws a frame, and offers the rest of the app a small set of functions.
+ * It is built in steps, so the page can do something in between.
  * canvas: where to draw. labelBox: the element for the names on the map. data: what core/data.js loaded. fileUrl(name): where a data file is
  */
-export function makeScene(canvas, labelBox, data, planner, fileUrl) {
+export async function makeScene(canvas, labelBox, data, planner, fileUrl) {
   const world = makeCore(canvas, data, planner),
     { renderer, scene, camera, uniforms, screen, pixelSize, softness } = world,
     clock = { ...planner.now(), speed: 1, live: true }, // the real time, or one that somebody picked
@@ -79,7 +82,7 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
       isFocused: false,
       hasMetro: true,
     },
-    on = {}; // the app puts its own functions here: land, avoid, pick, move, frame
+    on = {}; // the app puts its own functions here: avoid, pick, move, frame
   Object.assign(world, { fileUrl, clock, view, rig, shown, on, sights: CITY.sights });
 
   // each part adds to the world what the ones after it need
@@ -88,13 +91,24 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     plan = (world.plan = makePlan(world)),
     picture = (world.picture = makePicture(world)),
     glows = makeGlows(world),
-    rain = makeRain(world);
+    rain = makeRain(world),
+    warm = makeWarm(world);
+  world.resize();
+  camera.layers.enable(METRO);
+  const step = () => {
+    warm.begin();
+    return pause();
+  };
   makeSolids(world);
-  const ground = makeGround(world),
-    surfaces = makeSurfaces(world, [...(CITY_SCENE.surfaces ?? []), ...(data.airport?.areas ?? [])]);
+  const ground = makeGround(world);
+  await step();
+  const surfaces = makeSurfaces(world, [...(CITY_SCENE.surfaces ?? []), ...(data.airport?.areas ?? [])]);
+  await step();
   makeTrackShapes(world);
-  const city = (world.city = makeCity(world)),
-    others = new Set(scene.children),
+  await pause();
+  const city = (world.city = makeCity(world));
+  await step();
+  const others = new Set(scene.children),
     tracks = makeTracks(world),
     stations = makeStations(world),
     tunnels = (world.tunnels = makeTunnels(world));
@@ -106,7 +120,9 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
       layers.disable(0);
       layers.enable(METRO);
     }
+  await step();
   makeLandmarks(world);
+  await step();
   makeCamera(world);
   const overlay = makeOverlay(world),
     setStairs = makeChangeStairs(world),
@@ -188,13 +204,11 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     });
     on.frame?.(now);
   };
-  const pause = () => new Promise((resolve) => setTimeout(resolve, 4));
   const finishLater = async () => {
     for (const finish of world.later) await finish(pause);
     ground.sharpen();
   };
-  const warm = makeWarm(world),
-    loop = makeLoop(world, drawFrame);
+  const loop = makeLoop(world, drawFrame);
   light.update(1, clock);
   if (import.meta.env.DEV) globalThis.metroWorld = Object.assign(world, { cost: loop.cost, shadows });
 
@@ -204,6 +218,8 @@ export function makeScene(canvas, labelBox, data, planner, fileUrl) {
     on,
     district: world.district,
     sights: CITY.sights,
+    /** Resolves when the picture of the ground has arrived */
+    isLandThere: ground.isThere,
 
     /** Before start(): makes the first picture ready without holding up the page. until: see warm.js */
     async ready(until) {

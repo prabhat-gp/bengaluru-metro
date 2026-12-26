@@ -67,6 +67,9 @@ export function makeWarm(world) {
     drawSmall(mesh);
     resolve();
   };
+  // what the first picture can do without
+  const canWait = ({ renderOrder, material }) =>
+    (LATER.includes(renderOrder) && !('PIER' in (material.defines ?? {}))) || renderOrder > ORDER.TITLE;
   const isFilled = ({ attributes }) =>
     attributes.position?.count > 0 && Object.values(attributes).every((attribute) => attribute.count > 0);
   const drawOnce = ({ isInstancedMesh, geometry, instanceMatrix, instanceColor }, material) => {
@@ -88,6 +91,7 @@ export function makeWarm(world) {
     geometry.setAttribute('position', geometry.attributes.position ?? new THREE.BufferAttribute(new Float32Array(9), 3));
     return new THREE.Mesh(geometry, material);
   };
+  const draw = (object) => drawOnce(isFilled(object.geometry) ? object : makeSample(object.material), object.material);
   // one program, from its text until the chip has drawn with it. The page goes on in between. Returns whether it runs here
   const warmOne = async (object, material = object.material) => {
     const usual = object.material;
@@ -99,6 +103,35 @@ export function makeWarm(world) {
     await drawOnce(isFilled(object.geometry) ? object : makeSample(material), material);
     await finish();
     return true;
+  };
+
+  const begun = new Set(); // materials
+  let seen = 0, // how many things of the scene were looked at
+    isBegun = Promise.resolve();
+  /**
+   * Call it after each part of the scene is built: the graphics chip gets its programs ready beside that, so nobody has to wait for them at
+   * the end
+   */
+  const begin = () => {
+    const isNew = ({ material }) => !begun.has(material) && begun.add(material),
+      added = scene.children.slice(seen).filter((object) => object.visible && isSeen(object) && !canWait(object)),
+      objects = [...added, ...world.warm.first.map((material) => new THREE.Mesh(new THREE.BufferGeometry(), material))].filter(
+        isNew,
+      );
+    seen = scene.children.length;
+    if (!objects.length) return;
+    objects.forEach(makeProgram);
+    const isAsked = finish(objects.map(({ material }) => programOf(material)));
+    isBegun = Promise.all([isAsked, isBegun]).then(() => {
+      // first all questions, then all drawing: each answer waits for what was drawn before it
+      const ready = objects.filter(({ material }) => works(programOf(material)));
+      for (const { material } of ready) {
+        programOf(material).getUniforms();
+        programOf(material).getAttributes();
+      }
+      ready.forEach(draw);
+      gl.flush();
+    });
   };
 
   let putOff = []; // what is not drawn yet: { object, material }
@@ -119,21 +152,22 @@ export function makeWarm(world) {
       isNew = (material) => !users.has(material) && !programOf(material);
     for (const material of world.warm.first.filter(isNew)) users.set(material, new THREE.Mesh(empty, material));
     const soon = world.warm.soon.filter(isNew).map((material) => ({ object: new THREE.Mesh(empty, material), material }));
-    const objects = [...users.values()],
-      canWait = ({ renderOrder, material }) =>
-        (LATER.includes(renderOrder) && !('PIER' in (material.defines ?? {}))) || renderOrder > ORDER.TITLE;
+    const objects = [...users.values()];
     for (const object of objects) world.asShadow(object, ({ material }) => shadows.push({ object, material }));
     putOff = [...shadows, ...soon, ...objects.filter(canWait).map((object) => ({ object, material: object.material }))].filter(
       ({ material }) => !programOf(material),
     );
     for (const { material } of putOff) material.visible = false;
-    const first = objects.filter(({ material }) => material.visible);
+    await isBegun;
+    const first = objects.filter(({ material }) => material.visible && !begun.has(material));
     // all at once, so the browser can work on several, then drawn a few at a time
     first.forEach(makeProgram);
     await finish(first.map(({ material }) => programOf(material)));
+    if (![...begun].every((material) => works(programOf(material))))
+      throw new Error('a program of the 3D view does not run here');
     for (const [i, object] of first.entries()) {
       if (!works(programOf(object.material))) throw new Error('a program of the 3D view does not run here');
-      drawOnce(isFilled(object.geometry) ? object : makeSample(object.material), object.material);
+      draw(object);
       if (i % AT_ONCE == AT_ONCE - 1) await finish();
     }
     await finish();
@@ -168,5 +202,5 @@ export function makeWarm(world) {
     }
     world.isWarming = false;
   };
-  return { drawWaiting, warmFirst, warmOthers };
+  return { begin, drawWaiting, warmFirst, warmOthers };
 }

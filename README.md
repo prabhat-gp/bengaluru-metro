@@ -42,6 +42,7 @@ A merge to `main` puts the site on https://bangalore-metro.pages.dev: `.github/w
 
 ```
 src/
+  start.js       the opening film at once, then the rest
   main.js        starts the planner and a flat map first, then the 3D city
   app.js         clicks, keys and links
   state.js       what is open and chosen at the moment

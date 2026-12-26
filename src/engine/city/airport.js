@@ -11,6 +11,8 @@ import landmarkFragment from '../shaders/landmark.frag.glsl?raw';
 
 const CELL = 16, // metres
   REACH = 5000, // metres, for planes
+  BUILT_FROM = 24000, // metres away from the airport
+  FROM_HIGH_UP = 14000,
   TAILS = [[0.03, 0.05, 0.22], [0.36, 0.02, 0.03], [0.55, 0.2, 0.02], [0.04, 0.2, 0.22]], // prettier-ignore
   // one plane on each runway: metres a second, and seconds
   FAST = 72,
@@ -187,9 +189,10 @@ const planeAt = ([x0, z0, x1, z1], time) => {
   return flown > FAR ? null : at(end - lifts - flown, (flown * flown) / (flown + 900) * 0.16, true, 2); // prettier-ignore
 };
 
-const buildAirport = async (world, airport, pause) => {
-  const { makeMaterial, addMesh, throwShadow, onGround, placeCopies, uniforms, camera, clock } = world,
-    field = addMesh(makeField(airport), makeMaterial(airfieldVertex, airfieldFragment, onGround), 2.15),
+const pause = () => new Promise((resolve) => setTimeout(resolve, 4));
+const buildAirport = async (world, airport, paint) => {
+  const { makeMaterial, addMesh, throwShadow, placeCopies, uniforms, camera, clock } = world,
+    field = addMesh(makeField(airport), paint, 2.15),
     own = CITY_SCENE.airport ?? {}, // what the city has models of
     material = makeMaterial(landmarkVertex, landmarkFragment, { side: THREE.DoubleSide, defines: WALL_NUMBERS }),
     addHouse = (geometry) => (throwShadow(addMesh(geometry, material, ORDER.BUILDINGS)).frustumCulled = true);
@@ -257,9 +260,21 @@ const buildAirport = async (world, airport, pause) => {
     },
   };
 };
-/** Runways, terminals and planes, from airport.json. They are built when the city is on screen already */
+/** Runways, terminals and planes, from airport.json. They are built once somebody comes near: most visits never do */
 export function makeAirport(world, airport) {
-  let built = null;
-  if (airport) world.later.push(async (pause) => (built = await buildAirport(world, airport, pause)));
-  return { draw: () => built?.draw() };
+  if (!airport) return { draw() {} };
+  const { camera, focus, view, makeMaterial, onGround } = world,
+    [x, z] = airport.runways[0],
+    paint = makeMaterial(airfieldVertex, airfieldFragment, onGround), // now, so it is ready by then
+    isNear = (place) => place && Math.hypot(place.x - x, place.z - z) < BUILT_FROM;
+  let built = null,
+    isAsked = false;
+  return {
+    draw() {
+      if (built) return built.draw();
+      if (isAsked || !(view.d > FROM_HIGH_UP || [camera.position, focus, world.nextPlace].some(isNear))) return;
+      isAsked = true;
+      buildAirport(world, airport, paint).then((airport) => (built = airport));
+    },
+  };
 }

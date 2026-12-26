@@ -114,11 +114,11 @@ const readDensity = ({ d: text, x0, z0, nx, nz, size }) => {
  * blue lakes, yellow and white roads.
  */
 export function makeGround(world) {
-  const { uniforms, data, isSmall, camera, view, on, pixelSize, makeMaterial, onGround, addMesh } = world,
+  const { uniforms, data, isSmall, camera, view, pixelSize, makeMaterial, onGround, addMesh } = world,
     { uMap, uNight } = uniforms;
 
-  const onLand = () => on.land?.(),
-    land = loadPicture(landPicture, onLand);
+  let land;
+  const isThere = new Promise((resolve) => (land = loadPicture(landPicture, resolve)));
   land.anisotropy = isSmall ? 2 : 4;
   const soil = loadPicture(soilPicture);
   soil.anisotropy = land.anisotropy;
@@ -183,5 +183,5 @@ export function makeGround(world) {
     edges.visible = uMap.value > 0.01;
     middles.visible = camera.position.y > LINES_FROM;
   };
-  return { draw, sharpen: () => replacePicture(soil, dataUrl('soil.webp')) };
+  return { draw, isThere, sharpen: () => replacePicture(soil, dataUrl('soil.webp')) };
 }

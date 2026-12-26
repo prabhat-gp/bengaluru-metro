@@ -535,7 +535,6 @@ input[type='range'] {
     bottom: 236px;
   }
 }
-#labels.no-metro .map-label:is(.station, .big),
-#labels.no-metro .direction-sign {
+#labels.no-metro .map-label:is(.station, .big) {
   display: none !important;
 }
