@@ -2,7 +2,7 @@ import { CITY } from '../core/city.js';
 import { lang, t } from '../i18n/index.js';
 import { network, scene, state } from '../state.js';
 import { esc, pause } from './base.js';
-import { box, dropFilm, film } from './opening.js';
+import { box, dropFilm, film, isSafari } from './opening.js';
 import { layout } from './sheet.js';
 
 // milliseconds since the page was opened
@@ -126,7 +126,7 @@ export const playIntro = async () => {
     words = titleWords();
   intro = { end, place, words, isOpen: false, isWaiting: false };
   film?.addEventListener('timeupdate', () => {
-    if (film.currentTime > SLOWER_FROM) film.playbackRate = SLOWER;
+    if (film.currentTime > SLOWER_FROM && !isSafari) film.playbackRate = SLOWER; // Safari would start again
   });
   for (const type of SKIP) addEventListener(type, skip, { capture: true, passive: true });
 

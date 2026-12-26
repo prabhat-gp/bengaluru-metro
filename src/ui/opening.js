@@ -18,11 +18,20 @@ const isSlowNetwork = () => {
   const { saveData, effectiveType = '4g' } = navigator.connection ?? {};
   return saveData || effectiveType != '4g';
 };
+// Safari only plays a film that the server sends in parts, and Cloudflare Pages sends it whole: there it is fetched first
+export const isSafari = 'GestureEvent' in window,
+  download = new AbortController();
 // a flight through the city, drawn by this app itself. It runs smoothly while the page is busy with the real one
 const startFilm = () => {
-  const film = document.createElement('video');
-  Object.assign(film, { muted: true, playsInline: true, disablePictureInPicture: true, preload: 'auto' });
-  film.src = FILMS[skyNow()][innerHeight > innerWidth ? 'tall' : 'wide'];
+  const film = document.createElement('video'),
+    url = FILMS[skyNow()][innerHeight > innerWidth ? 'tall' : 'wide'];
+  Object.assign(film, { muted: true, autoplay: true, playsInline: true, disablePictureInPicture: true, preload: 'auto' });
+  if (!isSafari) film.src = url;
+  else
+    fetch(url, { signal: download.signal })
+      .then((answer) => answer.blob())
+      .then((file) => (film.src = URL.createObjectURL(file)))
+      .catch(() => {}); // then there is the picture
   return film;
 };
 export const film = isWanted && FILMS && !isSlowNetwork() ? startFilm() : null;
@@ -30,13 +39,17 @@ export const film = isWanted && FILMS && !isSlowNetwork() ? startFilm() : null;
 export const isPlaying = film ? new Promise((resolve) => film.addEventListener('playing', resolve, { once: true })) : null;
 // gives its memory back, or stops a download that takes too long
 export const dropFilm = () => {
-  film?.removeAttribute('src');
-  film?.load();
+  if (!film) return;
+  download.abort();
+  URL.revokeObjectURL(film.src);
+  film.removeAttribute('src');
+  film.load();
 };
 const filmPlays = async () => {
-  await Promise.race([isPlaying, pause(FIRST_LOOK)]);
-  if (film.buffered.length && film.buffered.end(0) >= 1) await Promise.race([isPlaying, pause(TOO_SLOW - FIRST_LOOK)]);
-  return film.currentTime > 0;
+  const plays = isPlaying.then(() => true);
+  if (await Promise.race([plays, pause(FIRST_LOOK)])) return true;
+  const isComing = isSafari || (film.buffered.length && film.buffered.end(0) >= 1);
+  return isComing && Promise.race([plays, pause(TOO_SLOW - FIRST_LOOK)]);
 };
 /**
  * What the title is shown over. The film is on the page from the first moment, as the browser plays it even while the scripts keep the page
