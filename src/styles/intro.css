@@ -45,8 +45,15 @@
   object-position: 50% 33%;
   transform-origin: 50% 38%;
 }
-#intro video {
+#intro.film video {
   animation: intro-in 0.25s backwards;
+}
+/* until it plays, Safari may put a play button on it */
+#intro:not(.film) video {
+  opacity: 0.01;
+}
+#intro video::-webkit-media-controls-start-playback-button {
+  display: none !important;
 }
 #intro img {
   animation:
