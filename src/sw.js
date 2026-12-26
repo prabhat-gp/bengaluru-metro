@@ -45,8 +45,8 @@ const fileFor = async (request, cacheName, event) => {
   return response;
 };
 const cacheFor = ({ origin, pathname, search }) => {
-  if (origin != self.location.origin) return null;
-  if (pathname.includes('/data/city/')) return CITY;
+  if (origin != self.location.origin || pathname.endsWith('.mp4')) return null; // browsers ask for films in parts
+  if (/\/data\/[^/]+\/city\//.test(pathname)) return CITY;
   return search.startsWith('?v=') || pathname.includes('/assets/') ? APP : null;
 };
 

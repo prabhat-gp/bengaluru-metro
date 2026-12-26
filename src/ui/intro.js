@@ -1,22 +1,25 @@
-import day from '../pictures/city-day.webp';
-import dusk from '../pictures/city-dusk.webp';
-import night from '../pictures/city-night.webp';
+import { CITY } from '../core/city.js';
 import { lang, t } from '../i18n/index.js';
 import { network, scene, state } from '../state.js';
-import { esc, pause, reducedMotion } from './base.js';
+import { esc, pause } from './base.js';
+import { box, dropFilm, film, isSafari } from './opening.js';
 import { layout } from './sheet.js';
 
 // milliseconds since the page was opened
 const SOONEST_VIEW = 2000,
-  LATEST_VIEW = 4000, // without the city the app comes then, with the picture behind it
-  LATEST_END = 4900,
+  LATEST_END = 4900, // the app comes then. Without the city, the opening goes on behind it
   ALL_DONE = 6000;
+// seconds of the film: the city may take over, and it gets slower when that is not there yet
+const VIEW_FROM = 3.7,
+  SLOWER_FROM = 4.1,
+  SLOWER = 0.5;
 const IN_THE_CITY = 1700, // milliseconds from the first look at the city until the panel comes
   HANDOVER = 420, // until the title in the city has taken over, see intro.css
   ARRIVAL = 1050,
   FADE = 450,
   SKIP = ['pointerdown', 'keydown', 'wheel'],
-  FONTS = { en: 'Latin', kn: 'Kannada', hi: 'Devanagari' };
+  FONTS = { en: 'Latin', hi: 'Devanagari' },
+  LOCAL = CITY.script.family;
 // all in shares of the size of the large letters
 const SMALL = 0.42,
   SMALL_AT = 0.34,
@@ -26,29 +29,20 @@ const SMALL = 0.42,
   HEIGHT = 2.2,
   MARGIN = 0.25;
 
-let intro = null; // while it plays: { end, box, place, words, isOpen: the city is in sight, isWaiting: only the picture is left }
+let intro = null; // while it plays: { end, place, words, isOpen: the city is in sight, isWaiting: only the film or picture is left }
 export const isIntroOn = () => Boolean(intro);
-/** Takes it away at once: somebody tapped, time is up, or 3D cannot run */
-export const endIntro = () => intro?.end();
 
-// the city from above, as this app draws it: to look at until the city itself is there
-const PICTURES = { day, dusk, night },
-  INDIA = 5.5; // hours ahead of universal time
-const skyNow = () => {
-  const hour = (Date.now() / 36e5 + INDIA) % 24;
-  if (hour > 6.7 && hour < 17.6) return 'day';
-  return hour > 6 && hour < 18.5 ? 'dusk' : 'night';
-};
+const isLocal = () => lang != 'en' && lang != 'hi';
 const titleWords = () => {
-  const name = t('Bengaluru metro in 3D');
-  return lang == 'kn' ? { small: t('Every line. Every train.'), large: name } : { small: 'ಬೆಂಗಳೂರು ಮೆಟ್ರೊ', large: name };
+  const large = t(CITY.title);
+  return { small: isLocal() ? t('Every line. Every train.') : CITY.titleInScript, large };
 };
 /** The title as a picture, as wide as the element it is for */
 const drawTitle = ({ small, large }, width, hasStripe) => {
   const canvas = document.createElement('canvas'),
     pen = canvas.getContext('2d'),
     fontOf = (family, size) => `700 ${size}px "Anek ${family} Variable", system-ui, sans-serif`,
-    fonts = [fontOf.bind(null, lang == 'kn' ? FONTS.kn : 'Kannada'), fontOf.bind(null, FONTS[lang])];
+    fonts = [fontOf.bind(null, LOCAL), fontOf.bind(null, FONTS[lang] ?? LOCAL)];
   pen.font = fonts[1](100);
   const size = (width / (pen.measureText(large).width / 100 + MARGIN * 2)) | 0;
   canvas.width = width;
@@ -72,43 +66,32 @@ const drawTitle = ({ small, large }, width, hasStripe) => {
 };
 const loadFonts = ({ small, large }) =>
   Promise.all([
-    document.fonts?.load('700 40px "Anek Kannada Variable"', small),
-    document.fonts?.load(`700 40px "Anek ${FONTS[lang]} Variable"`, large),
+    document.fonts?.load(`700 40px "Anek ${LOCAL} Variable"`, small),
+    document.fonts?.load(`700 40px "Anek ${FONTS[lang] ?? LOCAL} Variable"`, large),
   ]).catch(() => {});
 
-const isWanted = !reducedMotion && !location.hash,
-  sky = skyNow(),
-  view = new Image();
-view.alt = '';
-view.fetchPriority = 'high';
-if (isWanted) view.src = PICTURES[sky]; // at once, before the rest is there
+/** Takes it away at once: the city is there, 3D cannot run, or the timetable is missing */
+export const endIntro = () => {
+  if (intro) return intro.end();
+  box?.remove();
+  document.body.classList.remove('intro-on');
+};
 
 /**
- * The start of every visit: the title over a view of the city while the 3D city loads. Then that takes over: the title stands behind the
- * houses, and a train passes. Any tap or key ends it. Not for links to a trip or a station. Resolves when the title is there
+ * The start of every visit: a flight from the clouds to a train while the 3D city loads. Then that takes over: the title stands behind the
+ * houses, and a train passes. Any tap or key ends it. Not for links to a trip or a station. Resolves when the title is ready
  */
 export const playIntro = async () => {
-  if (!isWanted) return;
-  const box = document.createElement('div');
-  box.id = 'intro';
-  box.className = sky;
-  box.innerHTML =
-    `<div class="sky"></div><div class="shade"></div><div class="title"><div class="stripe">` +
-    Object.values(network.lines)
-      .map(({ c }, i) => `<i style="background:${c};--order:${i}"></i>`)
-      .join('') +
-    `</div></div><button type="button">${esc(t('Skip'))}</button>`;
-  view.decode().then(
-    () => box.querySelector('.sky').append(view),
-    () => {}, // without it there is the sky
-  );
-  document.body.append(box);
-  document.body.classList.add('intro-on');
+  if (!box?.isConnected) return;
+  const place = box.querySelector('.title'),
+    stripe = Object.values(network.lines).map(({ c }, i) => `<i style="background:${c};--order:${i}"></i>`);
+  place.innerHTML = `<div class="stripe">${stripe.join('')}</div>`;
+  box.insertAdjacentHTML('beforeend', `<button type="button">${esc(t('Skip'))}</button>`);
 
   let watch = 0;
   // the panel and the buttons come in
   const arrive = () => {
-    for (const type of SKIP) removeEventListener(type, endIntro, true);
+    for (const type of SKIP) removeEventListener(type, skip, true);
     document.body.classList.replace('intro-on', 'arriving');
     scene?.title.fade();
     layout(); // the middle of the picture moves over to what the panel leaves free
@@ -124,21 +107,28 @@ export const playIntro = async () => {
     clearInterval(watch);
     document.body.classList.remove('waiting');
     box.classList.add('gone');
-    setTimeout(() => box.remove(), FADE);
+    setTimeout(() => {
+      box.remove();
+      dropFilm();
+    }, FADE);
   };
-  // time is up and the city is not there yet: the app can be used, and the picture stays behind it, unless the flat map is needed
+  // the app can be used, and until the city is there the film goes on behind it, unless the flat map is needed
   const wait = () => {
+    clearTimeout(tooLong);
     arrive();
     intro.isWaiting = true;
     document.body.classList.add('waiting');
     box.classList.add('behind');
     watch = setInterval(() => state.view != 'home' && end(), 100);
   };
-  const tooLong = setTimeout(() => !intro.isOpen && wait(), LATEST_VIEW - performance.now()),
-    place = box.querySelector('.title'),
+  const skip = () => (intro.isOpen ? end() : wait());
+  const tooLong = setTimeout(() => !intro.isOpen && wait(), LATEST_END - performance.now()),
     words = titleWords();
-  intro = { end, box, place, words, isOpen: false, isWaiting: false };
-  for (const type of SKIP) addEventListener(type, endIntro, { capture: true, passive: true });
+  intro = { end, place, words, isOpen: false, isWaiting: false };
+  film?.addEventListener('timeupdate', () => {
+    if (film.currentTime > SLOWER_FROM && !isSafari) film.playbackRate = SLOWER; // Safari would start again
+  });
+  for (const type of SKIP) addEventListener(type, skip, { capture: true, passive: true });
 
   await Promise.race([loadFonts(words), pause(700)]);
   const width = Math.round(place.clientWidth * Math.min(devicePixelRatio || 1, 2)),
@@ -164,13 +154,14 @@ const framesDrawn = async (count) => {
 export const openSky = async () => {
   // the first frames take longest: nobody sees that yet
   await Promise.race([framesDrawn(4), pause(1500)]);
-  if (intro && !intro.isWaiting) await pause(SOONEST_VIEW - performance.now());
+  const isFilm = film?.isConnected;
+  if (intro && !intro.isWaiting) await pause(isFilm ? (VIEW_FROM - film.currentTime) * 1000 : SOONEST_VIEW - performance.now());
   if (!intro || intro.isWaiting) {
     scene.title.fade();
     endIntro();
     return Infinity;
   }
-  const { box, end } = intro;
+  const { end } = intro;
   intro.isOpen = true;
   box.classList.add('open');
   setTimeout(() => scene?.title.letGo(), HANDOVER);

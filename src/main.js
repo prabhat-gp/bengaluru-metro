@@ -1,9 +1,9 @@
 import '@fontsource-variable/anek-latin';
-import '@fontsource-variable/anek-kannada';
 import '@fontsource-variable/anek-devanagari';
 import './styles/rupee.css';
+import { CITY } from './core/city.js';
 import { loadFirst, loadNames, loadScene, loadLater, dataUrl } from './core/data.js';
-import { makePlanner } from './core/planner.js';
+import { makePlanner } from './metro/planner.js';
 import { planner, scene, state, setData, setScene } from './state.js';
 import { t, lang, LANGS, setLang, addNames, addStations } from './i18n/index.js';
 import { $, reducedMotion, remember, pause } from './ui/base.js';
@@ -55,12 +55,13 @@ const loadData = async () => {
     } catch (error) {
       console.warn('Not loaded:', error.message);
       await languageReady;
+      endIntro();
       await askToRetry();
     }
 };
 
 // at once, not when the city is started: this takes longest. If it fails, startCity tries again
-const loadCity = () => Promise.all([import('./scene/index.js'), loadScene()]),
+const loadCity = () => Promise.all([import('./world.js'), loadScene()]),
   cityFiles = loadCity();
 cityFiles.catch(() => {});
 
@@ -69,6 +70,8 @@ const { net, buses } = await loadData();
 setData(net, makePlanner(net, buses, lateData));
 addStations(planner.stations);
 await languageReady;
+document.title = CITY.title;
+$('tabs').querySelector('[data-tab=future]').hidden = !net.fut.length;
 applyLanguage();
 const introReady = playIntro().catch(endIntro); // the city does without it
 startApp();
@@ -95,7 +98,7 @@ const checkWebGl = () => {
 };
 const loadMapFonts = () => {
   const load = (family, letter) => document.fonts?.load(`600 20px "Anek ${family} Variable"`, letter);
-  return Promise.all([load('Latin', 'A'), load('Kannada', 'ಕ')]).catch(() => {});
+  return Promise.all([load('Latin', 'A'), load(CITY.script.family, CITY.script.letter)]).catch(() => {});
 };
 const onPick = (pick) => {
   showTimePopup(false);
@@ -160,10 +163,10 @@ async function startCity() {
     fonts = loadMapFonts();
   await Promise.race([fonts, pause(1500)]);
   await introReady; // building the city holds the page up
-  const city = makeScene($('view'), $('labels'), { net, ...data, names }, planner, dataUrl);
+  const city = await makeScene($('view'), $('labels'), { net, ...data, names }, planner, dataUrl);
   setScene(city);
   if (isIntroOn() && state.view == 'home') loadFirstHouses();
-  await Promise.race([new Promise((resolve) => (city.on.land = resolve)), pause(6000)]);
+  await Promise.race([city.isLandThere, pause(6000)]);
   city.on.avoid = isCovered;
   city.on.pick = onPick;
   layout();
@@ -183,7 +186,7 @@ async function startCity() {
   flyIntoCity(city, swingOut);
 }
 const stayFlat = (error) => {
-  console.warn('3D view not started:', error.message);
+  console.warn('3D view not started:', import.meta.env.DEV ? error.stack : error.message);
   endIntro();
   scene?.stop();
   setScene(null);

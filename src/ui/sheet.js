@@ -90,6 +90,7 @@ const layoutSheet = () => {
 };
 // moves the middle of the picture into the part of the screen that is free
 const shiftScene = () => {
+  if (document.body.classList.contains('free')) return scene.shiftMiddle(0, 0); // the panel is away, see camera.js
   const { width, right, height: panelHeight } = panelBox(),
     top = rideBarTop(),
     rideBar = top ? innerHeight - top : 0;

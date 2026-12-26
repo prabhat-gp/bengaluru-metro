@@ -1,5 +1,5 @@
 # Exits of stations on pillars that the sources put under the tracks are moved to the side of the station, where a stair can stand.
-# Last step, on the finished files:  python3 tools/build_exits.py public/data
+# Last step, on the finished files:  python3 tools/build_exits.py public/data/bangalore
 # Changes the positions in net.json and the first point of the walks in walks.bin. Running it again changes nothing.
 import json, math, sys
 

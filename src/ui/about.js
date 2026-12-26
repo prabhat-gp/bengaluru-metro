@@ -1,23 +1,11 @@
+import { CITY } from '../core/city.js';
 import { t } from '../i18n/index.js';
 import { icons } from './icons.js';
 
 const link = (url, name) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`;
 
 const credits = () =>
-  [
-    `Timetable: BMRCL data through ${link('https://github.com/Vonter/bmrcl-gtfs', 'Vonter/bmrcl-gtfs')}.`,
-    `Exits: OpenStreetMap, ${link('https://github.com/Vonter/bmrcl-station-app', 'Bengawalk')} by Diagram Chasing (MIT),`,
-    'and signs in photos on Wikimedia Commons.',
-    `City buses: BMTC data through ${link('https://github.com/Vonter/bmtc-gtfs', 'Vonter/bmtc-gtfs')} (ODbL).`,
-    'Road speeds: TomTom Traffic Index 2025.',
-    `Map data © ${link('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors')},`,
-    `partly through ${link('https://openfreemap.org', 'OpenFreeMap')} and OpenMapTiles,`,
-    'and Overture Maps Foundation including Google Open Buildings (CC BY 4.0) and Microsoft building footprints, under ODbL.',
-    'Building heights: GHSL by the European Commission, JRC (CC BY 4.0).',
-    `Green areas from afar: ${link('https://s2maps.eu', 'Sentinel-2 cloudless')} by EOX IT Services GmbH`,
-    '(contains modified Copernicus Sentinel data 2016 and 2017), CC BY 4.0.',
-    'Fonts: Anek by Ek Type. 3D: three.js.',
-  ].join(' ');
+  CITY.credits.map((line) => line.replace(/\[(.+?)\]\((.+?)\)/g, (_, name, url) => link(url, name))).join(' ');
 
 const p = (text) => `<p>${text}</p>`;
 const fact = (icon, title, text) => `<li>${icons[icon]}<div><b>${title}</b>${p(text)}</div></li>`;

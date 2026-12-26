@@ -1,42 +1,43 @@
 """Turns raw map data into the small files the 3D view streams.
 
-  python build_city.py WORK OUT
+  python tools/build_city.py CITY WORK
 
-WORK holds the downloads (see README.md): ov/b.parquet, ov/s.parquet, ghsl/*.tif, sat.png, water.json, net.json
-OUT gets city/ with one small .js file per 2 km block (buildings, roads, trees), plus base.js: big buildings, main
-roads, lakes and how built-up each 200 m square is, for the whole city. Far views need only base.js.
+WORK holds the downloads (see README.md): ov/building.parquet, ov/segment.parquet, ov/wide_water.parquet, heights.npz, sat.png, net.json
+public/data/CITY gets city/ with one small .bin file per 2 km block (buildings, roads, trees), plus far.bin: big buildings, roads.bin: main
+roads, and base.json: how built-up each 200 m square is, for the whole city. Far views need only those.
 
-Units are metres from Cubbon Park: x to the east, z to the south.
+Units are metres from the middle of the city: x to the east, z to the south.
 """
 import base64, glob, json, math, multiprocessing as mp, os, pickle, struct, sys, time
-import numpy as np, pyarrow.parquet as pq, shapely, tifffile
-from PIL import Image
+import numpy as np, pyarrow.parquet as pq, shapely
+from PIL import Image, ImageDraw
 from build_roads import main_roads
+from city import read_city
 
-LON0, LAT0, KX, KZ = 77.5929, 12.9757, 108480.0, 110640.0
-X0, X1, Z0, Z1 = -16000, 20000, -12000, 20000          # area covered
+CITY, WORK = read_city(sys.argv[1]), sys.argv[2]
+OUT = str(CITY.data)
+LON0, LAT0, KX, KZ = CITY.lon, CITY.lat, CITY.metresPerLon, CITY.metresPerLat
+X0, X1, Z0, Z1 = CITY.west, CITY.east, CITY.north, CITY.south          # area covered
 CELL, BLOCK = 1000, 2000
 FAR_BUILDINGS = 42000
-WORK, OUT = sys.argv[1], sys.argv[2]
-SAT = (-14500, -13500, 18500, 19500)                   # what sat.png shows
-# towers the map data gets wrong: lat, lon, width, depth, angle, height
-TOWERS = [(12.97402, 77.61003, 25, 25, .1, 106), (12.97165, 77.59605, 30, 30, .5, 123), (13.01205, 77.55490, 46, 40, .2, 128)]
-# drawn as their own models by the 3D view, so their boxes are left out: lat, lon, radius
-MODELS = [(12.97960, 77.59070, 105), (12.97880, 77.59960, 105)]
-# outlines of stations that lie underground are not buildings. This one lacks the mark that says so: lat, lon, radius
-UNDER = [(12.97570, 77.57280, 300)]
+SAT = (CITY.pictures['soil'][0], CITY.pictures['soil'][1], CITY.pictures['soil'][0] + CITY.pictures['soil'][2], CITY.pictures['soil'][1] + CITY.pictures['soil'][2])  # what sat.png shows
+OWN = json.loads((CITY.folder / 'build.json').read_text(encoding='utf-8')) if (CITY.folder / 'build.json').exists() else {}
+TOWERS = OWN.get('towers', [])                          # towers the map data gets wrong: lat, lon, width, depth, angle, height
+MODELS = OWN.get('models', [])                          # drawn as their own models by the 3D view, so their boxes are left out: lat, lon, radius
+UNDER = OWN.get('under', [])                            # outlines of underground stations without the mark that says so: lat, lon, radius
 t0 = time.time()
 def say(*a): print(f'{time.time() - t0:5.1f}s', *a, flush=True)
 def to_m(c): return np.column_stack(((c[:, 0] - LON0) * KX, -(c[:, 1] - LAT0) * KZ))
 
 
 def height_map():
-    a = tifffile.imread(glob.glob(f'{WORK}/ghsl/*.tif')[0]); R = 6378137.0
+    """metres, from the 90 m squares of get_heights.py. A square without buildings takes the mean of those around it"""
+    data = np.load(f'{WORK}/heights.npz'); a = data['heights'] / 10; (sx, sy), west, north = data['step'], data['west'], data['north']
+    for _ in range(3):
+        p = np.pad(a, 1); known = np.pad((a > 0).astype(float), 1); total = sum(np.roll(p, (i, j), (0, 1)) for i in (-1, 0, 1) for j in (-1, 0, 1)); n = sum(np.roll(known, (i, j), (0, 1)) for i in (-1, 0, 1) for j in (-1, 0, 1)); a = np.where(a > 0, a, (total / np.maximum(n, 1))[1:-1, 1:-1])
     def look(x, z):
-        lat, lon = np.radians(LAT0 - z / KZ), np.radians(LON0 + x / KX); t = lat.copy()
-        for _ in range(12): t -= (2 * t + np.sin(2 * t) - math.pi * np.sin(lat)) / (2 + 2 * np.cos(2 * t))
-        mx, my = 2 * math.sqrt(2) / math.pi * R * lon * np.cos(t), math.sqrt(2) * R * np.sin(t)
-        return a[((2000000 - my) / 100).astype(int), ((mx - 7059000) / 100).astype(int)]
+        lat, lon = LAT0 - z / KZ, LON0 + x / KX
+        return a[np.clip(((north - lat) / sy).astype(int), 0, a.shape[0] - 1), np.clip(((lon - west) / sx).astype(int), 0, a.shape[1] - 1)]
     return look
 
 
@@ -60,7 +61,7 @@ def split(g, ang):
 
 def boxes(part):
     """footprints of one half of the file -> x, z, width, depth, angle, area, height hint, floors hint, kind"""
-    k, n = part; f = pq.ParquetFile(f'{WORK}/ov/b.parquet'); out = []
+    k, n = part; f = pq.ParquetFile(f'{WORK}/ov/building.parquet'); out = []
     for rg in range(k, f.num_row_groups, n):
         t = f.read_row_group(rg, columns=['geometry', 'height', 'num_floors', 'class', 'is_underground', 'level'])
         g = shapely.from_wkb(t['geometry'].to_numpy(zero_copy_only=False)); H = t['height'].to_numpy(zero_copy_only=False).astype(float); F = t['num_floors'].to_numpy(zero_copy_only=False).astype(float)
@@ -95,7 +96,7 @@ def q_high(h): return np.clip(np.round(np.sqrt(h / 200) * 255), 1, 255).astype(n
 ROAD = {'motorway': 0, 'trunk': 1, 'primary': 2, 'secondary': 3, 'tertiary': 4, 'residential': 5, 'unclassified': 5, 'living_street': 5, 'unknown': 5, 'service': 6}
 def roads(_):
     """polylines cut into 1 km cells: {cell: [(class, oneway, points)]}"""
-    t = pq.read_table(f'{WORK}/ov/s.parquet', columns=['class', 'subtype', 'geometry', 'access_restrictions', 'road_flags']); cl = t['class'].to_pylist(); sub = t['subtype'].to_pylist(); acc = t['access_restrictions'].to_pylist(); fl = t['road_flags'].to_pylist()
+    t = pq.read_table(f'{WORK}/ov/segment.parquet', columns=['class', 'subtype', 'geometry', 'access_restrictions', 'road_flags']); cl = t['class'].to_pylist(); sub = t['subtype'].to_pylist(); acc = t['access_restrictions'].to_pylist(); fl = t['road_flags'].to_pylist()
     keep = np.array([s == 'road' and c in ROAD and not any('is_tunnel' in (f['values'] or []) for f in (r or [])) for s, c, r in zip(sub, cl, fl)]); idx = np.nonzero(keep)[0]
     one = lambda a: any(r['access_type'] == 'denied' and r.get('when') and r['when'].get('heading') == 'backward' and not r['when'].get('mode') for r in (a or []))
     code = np.array([ROAD[cl[i]] for i in idx]); ow = np.array([one(acc[i]) for i in idx]); g = shapely.transform(shapely.from_wkb(t['geometry'].to_numpy(zero_copy_only=False)[idx]), to_m); L = shapely.length(g); ok = (L > 12) & ~((code == 6) & (L < 45)); g, code, ow = g[ok], code[ok], ow[ok]
@@ -164,7 +165,8 @@ if __name__ == '__main__':
             r = pool.map_async(roads, [0]); B = np.vstack(pool.map(boxes, [(0, 2), (1, 2)])); cells = r.get()[0]
         pickle.dump((B, cells), open(saved, 'wb'), 5)
     say('shapes ready'); rng = np.random.default_rng(4); h = heights(B, look, rng)
-    T = np.array(TOWERS); tx, tz = (T[:, 1] - LON0) * KX, -(T[:, 0] - LAT0) * KZ; B = np.vstack((B, np.column_stack((tx, tz, T[:, 2:5], T[:, 2] * T[:, 3], T[:, 5], np.full((len(T), 2), [np.nan, 0]))))); h = np.append(h, T[:, 5]); own = np.ones(len(B), bool)
+    own = np.ones(len(B), bool)
+    if TOWERS: T = np.array(TOWERS); tx, tz = (T[:, 1] - LON0) * KX, -(T[:, 0] - LAT0) * KZ; B = np.vstack((B, np.column_stack((tx, tz, T[:, 2:5], T[:, 2] * T[:, 3], T[:, 5], np.full((len(T), 2), [np.nan, 0]))))); h = np.append(h, T[:, 5]); own = np.ones(len(B), bool)
     for la, lo, rad in MODELS: own &= np.hypot(B[:, 0] - (lo - LON0) * KX, B[:, 1] + (la - LAT0) * KZ) > rad
     B, h = B[own], h[own]; say(len(B), 'boxes, heights p50/p90/p99', np.percentile(h, [50, 90, 99]).round(1))
     # nothing may stand on the elevated track or inside a station
@@ -174,7 +176,7 @@ if __name__ == '__main__':
     hit = near[shapely.intersects(zone, shapely.polygons(crn))]; keep = np.ones(len(B), bool); keep[hit] = False; B, h = B[keep], h[keep]; say('cleared from the track', len(hit))
     # small buildings right on an exit are its own stairs and lift, which the 3D view draws itself
     small = B[:, 5] < 1300; keep = np.ones(len(B), bool)
-    ways = shapely.get_coordinates(shapely.segmentize(shapely.multilinestrings([shapely.linestrings(p) for p in net['bridges']]), 2.5))    # and nothing small stands in the way of a foot bridge
+    ways = shapely.get_coordinates(shapely.segmentize(shapely.multilinestrings([shapely.linestrings(p) for p in net['bridges']]), 2.5)) if net['bridges'] else np.zeros((0, 2))    # and nothing small stands in the way of a foot bridge
     for ex, ez in [*net['exits'], *ways.tolist()]:
         i = np.nonzero(small & (np.abs(B[:, 0] - ex) < 60) & (np.abs(B[:, 1] - ez) < 60))[0]; c, s, dx, dz = np.cos(B[i, 4]), np.sin(B[i, 4]), ex - B[i, 0], ez - B[i, 1]; keep[i[(np.abs(dx * c + dz * s) < B[i, 2] / 2 + 2.5) & (np.abs(dz * c - dx * s) < B[i, 3] / 2 + 2.5)]] = False
     say('cleared from exits', int((~keep).sum())); B, h = B[keep], h[keep]
@@ -195,12 +197,11 @@ if __name__ == '__main__':
         if not ps: continue
         q = shapely.get_coordinates(shapely.segmentize(shapely.linestrings(np.vstack(ps), indices=np.repeat(np.arange(len(ps)), [len(p) for p in ps])), 2.8))
         for o in np.arange(-r1, r1 + .1, 2.6): mask.put(q[:, 0] + o, q[:, 1]); mask.put(q[:, 0], q[:, 1] + o)
-    lakes = json.load(open(f'{WORK}/water.json')); say('map of free ground, taken', round(float(mask.m.mean()), 3))
-    lk = np.frombuffer(base64.b64decode(lakes), '<i2'); i = 0
-    while i < len(lk):
-        sg, n = lk[i], lk[i + 1]; p = lk[i + 2:i + 2 + n * 2].reshape(-1, 2); i += 2 + 2 * n
-        if n > 3 and sg > 0:
-            g = shapely.polygons(p.astype(float)); b = shapely.bounds(g); gx, gz = (v.ravel() for v in np.meshgrid(np.arange(b[0], b[2], 3.), np.arange(b[1], b[3], 3.))); k = shapely.contains_xy(g, gx, gz); mask.put(gx[k], gz[k])
+    say('map of free ground, taken', round(float(mask.m.mean()), 3)); sheet = Image.new('1', (mask.w, mask.h)); pen = ImageDraw.Draw(sheet)
+    for g in shapely.get_parts(shapely.intersection(shapely.transform(shapely.from_wkb(pq.read_table(f'{WORK}/ov/wide_water.parquet', columns=['geometry'])['geometry'].to_numpy(zero_copy_only=False)), to_m), shapely.box(X0, Z0, X1, Z1))):
+        if shapely.get_type_id(g) != 3 or g.is_empty: continue
+        for ring, wet in ((g.exterior, 1), *((r, 0) for r in g.interiors)): pen.polygon([((x_ - X0) / mask.S, (z_ - Z0) / mask.S) for x_, z_ in ring.coords], fill=wet)
+    sea = np.asarray(sheet).astype(np.uint8); mask.m |= sea; solid.m |= sea; say('with water', round(float(mask.m.mean()), 3))
     line = shapely.multilinestrings(up); gx, gz = np.meshgrid(np.arange(X0, X1 + 1, 500.), np.arange(Z0, Z1 + 1, 500.)); dl = shapely.distance(line, shapely.points(gx.ravel(), gz.ravel())).reshape(gx.shape)
     near_line = lambda x, z: np.interp(dl[np.clip(((z - Z0) / 500).round().astype(int), 0, dl.shape[0] - 1), np.clip(((x - X0) / 500).round().astype(int), 0, dl.shape[1] - 1)], [0, 3000, 7000], [1, .8, .3])
     T = trees(cells, mask, solid, rng, near_line); say('trees', len(T))
@@ -210,7 +211,7 @@ if __name__ == '__main__':
     tu, tf, tc = np.unique(tk, return_index=True, return_counts=True)
     # no train may run through the crown of a tree: beside the track a tree is narrow enough to stay clear of it, or low enough to stay under it. Looked at where the 3D view will put it
     nr = np.arange(len(trec)) - np.repeat(tf, tc); r = (nr * 73 + trec[:, 0]) & 255; px, pz = tix[o] * CELL + (trec[:, 0] + (r & 7) / 8) * 3.90625, tiz[o] * CELL + (trec[:, 1] + (r >> 3 & 7) / 8) * 3.90625
-    lines_ = shapely.union_all(up); shapely.prepare(lines_); foot = shapely.multipoints(ways); shapely.prepare(foot); pts = shapely.points(px, pz); i = np.nonzero(shapely.dwithin(lines_, pts, 28) | shapely.dwithin(foot, pts, 12))[0]; room = np.maximum(np.minimum(np.minimum(shapely.distance(lines_, pts[i]) - 7, shapely.distance(axes, pts[i]) - 11), shapely.distance(foot, pts[i]) - 2.5), 0); kd = trec[i, 2] >> 5; tall = 3 + (trec[i, 2] & 31) * .57
+    lines_ = shapely.union_all(up); shapely.prepare(lines_); foot = shapely.multipoints(ways if len(ways) else [(1e7, 1e7)]); shapely.prepare(foot); pts = shapely.points(px, pz); i = np.nonzero(shapely.dwithin(lines_, pts, 28) | shapely.dwithin(foot, pts, 12))[0]; room = np.maximum(np.minimum(np.minimum(shapely.distance(lines_, pts[i]) - 7, shapely.distance(axes, pts[i]) - 11), shapely.distance(foot, pts[i]) - 2.5), 0); kd = trec[i, 2] >> 5; tall = 3 + (trec[i, 2] & 31) * .57
     fit = np.maximum(np.minimum(tall, room / (np.array([1.08, 1.55, .62, .98, 1.4, 1.15, 1.7])[kd] * .54)), np.minimum(tall, 7)); say('trees kept clear of the trains', int((fit < tall - .1).sum())); trec[i, 2] = kd * 32 + np.clip((fit - 3) / .57 + 1e-6, 0, 31).astype(int)
     tw = {k: (f, n) for k, f, n in zip(tu.tolist(), tf.tolist(), tc.tolist())}
     ix, iz = np.floor(x / CELL).astype(int), np.floor(z / CELL).astype(int); order = np.lexsort((-imp, iz, ix)); x, z, w, d, an, h, imp, ix, iz = (v[order] for v in (x, z, w, d, an, h, imp, ix, iz))
@@ -232,11 +233,12 @@ if __name__ == '__main__':
                     a, m = tw.get(k[0] * 1000 + k[1], (0, 0)); m = min(m, 6500); head += [n, len(R), m]; body += rec[f:f + n].tobytes() + R + trec[a:a + m].tobytes()
             if not len(body): continue
             name = f'{bx}_{bz}'; names.append(name); data = struct.pack('<12I', *head) + body; sizes.append(len(data))
-            open(f'{OUT}/city/{name}.js', 'w').write(f'METRO_BLOCK("{name}","{base64.b64encode(data).decode()}")')
+            open(f'{OUT}/city/{name}.bin', 'wb').write(data)
     say(len(names), 'blocks', round(sum(sizes) / 1e6, 1), 'MB, middle/largest KB', int(np.median(sizes) / 1e3), max(sizes) // 1000, 'roads', nroad)
     # far view: only the largest, in the same cell order
     cut = np.sort(imp)[-FAR_BUILDINGS]; m = imp >= cut; far = np.column_stack((np.round(x[m]).astype('<i2').view(np.uint8).reshape(-1, 2), np.round(z[m]).astype('<i2').view(np.uint8).reshape(-1, 2), q_size(w[m]), q_size(d[m]), q_ang(an[m]), q_high(h[m])))
-    rd = main_roads(WORK)[0]
+    rd = main_roads(CITY, WORK)[0]
     G = 200; nx, nz = (X1 - X0) // G, (Z1 - Z0) // G; cov = np.zeros((nz, nx)); np.add.at(cov, (np.clip(((z - Z0) / G).astype(int), 0, nz - 1), np.clip(((x - X0) / G).astype(int), 0, nx - 1)), w * d); cov = np.clip(cov / (G * G) * 2.2, 0, 1)
-    base = json.dumps(dict(blocks=names, water=lakes, far=base64.b64encode(far.tobytes()).decode(), roads=base64.b64encode(rd.tobytes()).decode(), density=dict(x0=X0, z0=Z0, size=G, nx=nx, nz=nz, d=base64.b64encode((cov * 255).astype(np.uint8).tobytes()).decode())), separators=(',', ':')); open(f'{OUT}/base.js', 'w').write('window.METRO_BASE=' + base)
-    say('far view', m.sum(), 'buildings, main road numbers', len(rd), 'file KB', os.path.getsize(f'{OUT}/base.js') // 1000)
+    open(f'{OUT}/far.bin', 'wb').write(far.tobytes()); open(f'{OUT}/roads.bin', 'wb').write(rd.tobytes())
+    base = json.dumps(dict(blocks=names, density=dict(x0=X0, z0=Z0, size=G, nx=nx, nz=nz, d=base64.b64encode((cov * 255).astype(np.uint8).tobytes()).decode())), separators=(',', ':')); open(f'{OUT}/base.json', 'w').write(base)
+    say('far view', m.sum(), 'buildings, main road numbers', len(rd), 'file KB', os.path.getsize(f'{OUT}/base.json') // 1000)

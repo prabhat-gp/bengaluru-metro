@@ -1,3 +1,4 @@
+import { CITY } from '../core/city.js';
 import { network, planner } from '../state.js';
 import { t, tn, lang, locale } from '../i18n/index.js';
 import { esc } from './base.js';
@@ -40,17 +41,8 @@ export const commaList = (...parts) => parts.filter(Boolean).join(', ');
 export const changeCount = (count) => (count ? tn('{n} change', '{n} changes', count) : t('no change'));
 export const stopCount = (count) => tn('{n} stop', '{n} stops', count);
 
-export const LINE_LETTER = { PURPLE: 'P', GREEN: 'G', YELLOW: 'Y', PINK: 'Pk', BLUE: 'B', ORANGE: 'O', GREY: 'Gy', RED: 'R' };
-const LINE_NAME = {
-  PURPLE: 'Purple Line',
-  GREEN: 'Green Line',
-  YELLOW: 'Yellow Line',
-  PINK: 'Pink Line',
-  BLUE: 'Blue Line',
-  ORANGE: 'Orange Line',
-  GREY: 'Grey Line',
-  RED: 'Red Line',
-};
+export const LINE_LETTER = CITY.metro.lineLetters;
+const LINE_NAME = CITY.metro.lineNames;
 export const lineName = (line) => t(LINE_NAME[line]);
 export const lineColour = (line) => (network.lines[line] || network.fut.find((planned) => planned.k == line)).c;
 // white has too little contrast on the light line colours

@@ -1,0 +1,9 @@
+# Every address under these has its version in it, so browsers may keep the files for good
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/data/*
+  Cache-Control: public, max-age=31536000, immutable
+# Cloudflare only compresses the types it knows, and this is the one for packed numbers
+/data/*.bin
+  ! Content-Type
+  Content-Type: application/x-protobuf

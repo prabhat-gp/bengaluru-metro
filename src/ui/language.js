@@ -1,3 +1,4 @@
+import { CITY } from '../core/city.js';
 import { planner, scene, state } from '../state.js';
 import { t, lang, LANGS, setLang, stationName, futureStationName, placeName } from '../i18n/index.js';
 import { $, remember, replaceAddress } from './base.js';
@@ -14,16 +15,17 @@ export const applyLanguage = () => {
   for (const element of all('label')) element.setAttribute('aria-label', t(element.dataset.label));
   for (const element of all('hint')) element.title = t(element.dataset.hint);
   for (const element of all('placeholder')) element.placeholder = t(element.dataset.placeholder);
+  $('language-button').hidden = LANGS.length < 2;
   $('language-button').querySelector('b').textContent = LANGS.find(([code]) => code == lang)[2];
   $('about').querySelector('.dialog-body').innerHTML = aboutHtml();
-  document.title = t('Bengaluru metro in 3D');
+  document.title = t(CITY.title);
   planner.setWords(lang == 'en' ? null : { station: stationName, place: placeName });
 };
 
 export const nameMapLabels = async () => {
   if (!scene) return;
   if (document.fonts && lang != 'en') {
-    const [family, letter] = lang == 'kn' ? ['Kannada', 'ಕ'] : ['Devanagari', 'अ'],
+    const { family, letter } = lang == 'hi' ? { family: 'Devanagari', letter: 'अ' } : CITY.script,
       font = document.fonts.load(`600 13px "Anek ${family} Variable"`, letter).catch(() => {});
     await Promise.race([font, new Promise((resolve) => setTimeout(resolve, 1500))]);
     font.then(() => scene?.renameLabels()); // label widths change with the font

@@ -1,10 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { makePlanner } from '../src/core/planner.js';
+import { makePlanner } from '../src/metro/planner.js';
 
 export const DAY = 86400;
 
-const read = (name) => readFileSync(new URL(`../public/data/${name}`, import.meta.url));
+export const city = process.env.CITY || 'bangalore';
+const read = (name) => readFileSync(new URL(`../public/data/${city}/${name}`, import.meta.url));
 export const readJson = (name) => JSON.parse(read(name));
+
+/** What only holds for Bangalore, whose data has been completed by hand */
+export const onlyBangalore = { skip: city != 'bangalore' && 'about Bangalore' };
 
 export const net = readJson('net.json');
 export const planner = makePlanner(net, readJson('buses.json'), { walks: read('walks.bin'), busways: read('busways.bin') });
@@ -12,8 +16,8 @@ export const planner = makePlanner(net, readJson('buses.json'), { walks: read('w
 /** One day of every kind of service */
 export const serviceDays = (() => {
   const days = {};
-  for (let day = Math.floor(Date.UTC(2026, 11, 20) / 864e5); Object.keys(days).length < 4; day++)
-    days[planner.serviceOf(day)] ??= day;
+  const first = Math.floor(Date.UTC(2026, 11, 20) / 864e5);
+  for (let day = first; day < first + 14; day++) days[planner.serviceOf(day)] ??= day;
   return days;
 })();
 

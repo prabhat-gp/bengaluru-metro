@@ -24,6 +24,11 @@ export const icons = {
   auto: icon(
     '<path d="M3 16v-3.5l3-6.5h9.5a4 4 0 0 1 4 3.5L21 13v3h-2.5M9 6v7h11M15.5 16h-6.5"/><circle cx="6.5" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/>',
   ),
+  eye: icon(
+    '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>',
+  ),
+  fly: icon('<path d="M21 3L3 10.500l7 3.500 3.500 7z"/><path d="M10 14l5-5"/>'),
+  up: icon('<path d="M5 15l7-7 7 7"/>'),
   walk: icon('<circle cx="13" cy="4" r="1.7"/><path d="M10 21l2-6-2.5-2.5L11 8l3 3h3M14 15.5l1.5 5.5M11 8l-3.5 2-.5 3"/>'),
   change: icon('<path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"/>'),
   web: icon('<path d="M13 5h6v6M19 5l-9 9M10 6H5v13h13v-5"/>'),

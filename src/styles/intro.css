@@ -1,4 +1,4 @@
-/* The start of a visit: the title in the sky, then the city below it. See ui/intro.js */
+/* The start of a visit: a flight to a train, the title in the sky, then the city itself. See ui/intro.js */
 #intro {
   position: fixed;
   inset: 0;
@@ -18,7 +18,7 @@
   --high: #0f1a38;
   --low: #3a466c;
 }
-/* the app is there before the city: only the picture stays, behind everything */
+/* the app is there before the city: only the film stays, behind everything */
 #intro.behind {
   z-index: -1;
   pointer-events: none;
@@ -30,29 +30,48 @@
 #intro.gone {
   opacity: 0;
 }
-/* The picture has its horizon at the same height as the city that takes over. It comes slowly closer, towards the horizon */
+/* The film and the picture have their horizon at about the height of the city that takes over */
 #intro .sky {
   position: absolute;
   inset: 0;
   background: linear-gradient(var(--high), var(--low) 33%);
   transition: opacity 0.45s;
 }
-#intro img {
+#intro :is(video, img) {
   position: absolute;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: 50% 33%;
-  transform-origin: 50% 33%;
+  transform-origin: 50% 38%;
+}
+#intro video {
+  animation: intro-in 0.25s backwards;
+}
+#intro img {
   animation:
     intro-in 0.35s backwards,
-    intro-near 6s linear both;
+    intro-near 12s linear both;
+}
+/* on a very slow network the film ends before the city is there: the camera seems to go on */
+#intro.behind video {
+  animation: intro-near 24s 1.5s linear both;
 }
 /* so the white letters stand out */
 #intro .shade {
   position: absolute;
   inset: 0 0 50%;
   background: linear-gradient(rgb(12 38 82 / 0.62), rgb(12 38 82 / 0.34) 50%, transparent);
+}
+#intro:not(.film, .still) .shade {
+  opacity: 0;
+}
+#intro.film .shade {
+  animation: intro-in 0.7s var(--title-from) backwards;
+}
+#intro.behind .shade {
+  opacity: 0;
+  transition: opacity 0.6s;
 }
 #intro .title {
   position: absolute;
@@ -64,15 +83,15 @@
 #intro .title > * {
   visibility: hidden;
 }
-#intro .ready > * {
+#intro:is(.film, .still) .ready > * {
   visibility: visible;
 }
 #intro canvas {
   display: block;
   width: 100%;
 }
-#intro .ready canvas {
-  animation: intro-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+#intro:is(.film, .still) .ready canvas {
+  animation: intro-rise 0.9s var(--title-from, 0s) cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 /* the lines, one after the other. The places are those of drawTitle */
 #intro .stripe {
@@ -87,8 +106,8 @@
   flex: 1;
   transform-origin: left;
 }
-#intro .ready i {
-  animation: intro-draw 0.42s calc(0.35s + var(--order) * 0.36s) cubic-bezier(0.4, 0, 0.6, 1) backwards;
+#intro:is(.film, .still) .ready i {
+  animation: intro-draw 0.36s calc(var(--title-from, 0s) + 0.3s + var(--order) * 0.26s) cubic-bezier(0.4, 0, 0.6, 1) backwards;
 }
 /* the city's own title, at the same place, takes over */
 #intro.open .sky {

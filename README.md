@@ -9,6 +9,7 @@ Plan a trip on Bengaluru's metro from door to door, and watch the trains move th
 - **Ride along:** follow the train of your trip from the platform to the exit, through the tunnels too.
 - **Stations:** the next and the last trains, for every direction.
 - **Future lines:** what opens where, and when, up to 2033.
+- **Explore the city:** fly, walk, drive an auto, follow a bus, or take the tour of the landmarks.
 - In English, Kannada and Hindi, on laptops and phones. Once opened, it works without network.
 
 ![A trip with two changes](docs/trip.webp)
@@ -29,7 +30,7 @@ Then open http://127.0.0.1:5180.
 | `npm run dev`     | Starts the app and updates it while you edit                                                                         |
 | `npm run build`   | Builds the site into `dist/`: plain files for any web server (the link on `404.html` goes to the root of the domain) |
 | `npm run preview` | Shows the built site on http://127.0.0.1:5181                                                                        |
-| `npm test`        | Tests the trips, exits, search and translations                                                                      |
+| `npm test`        | Tests the trips, exits, search, translations and the city                                                            |
 | `npm run format`  | Formats all files                                                                                                    |
 | `npm run check`   | Formatting, lint, tests and build: run it before you commit                                                          |
 
@@ -41,16 +42,20 @@ A merge to `main` puts the site on https://bangalore-metro.pages.dev: `.github/w
 
 ```
 src/
+  start.js       the opening film at once, then the rest
   main.js        starts the planner and a flat map first, then the 3D city
   app.js         clicks, keys and links
   state.js       what is open and chosen at the moment
-  core/          loads the data and plans the trips
+  world.js       puts the 3D view together: engine, metro and city
+  core/          loads the data and the city
   ui/            the panel, one file for each part of it
-  scene/         the 3D view: camera, city, metro, overlay, shaders, textures
+  engine/        what every city could share: picture, light, camera, houses, streets, traffic, shaders
+  metro/         trains, stations, tunnels, and the planner of the trips
   i18n/          Kannada and Hindi; the English text is the key
   styles/        phone.css holds what is different on a phone
   sw.js          keeps the site for use without network
-public/data/     timetable, map, city and the model of the trains
+cities/bangalore/   what only this city has: landmarks, parks, vehicles, the tour
+public/data/bangalore/   timetable, map, city, airport and the model of the trains
 tests/
 tools/           makes the files in public/data, and the trees and clouds
 ```

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Future lines: puts every planned station on its line and adds how far the work is.
 Reads tools/data/osm_planned.json (OpenStreetMap, stations tagged proposed or under construction, 23 Dec 2026)
-and rewrites the "fut" part of public/data/net.json.   python3 -I tools/build_future.py"""
+and rewrites the "fut" part of public/data/bangalore/net.json.   python3 -I tools/build_future.py"""
 import json, math, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NET = os.path.join(HERE, '..', 'public', 'data', 'net.json')
+NET = os.path.join(HERE, '..', 'public', 'data', 'bangalore', 'net.json')
 
 # name in the app: name in OpenStreetMap. In the order of travel
 PINK = [('Dairy Circle',), ('Lakkasandra',), ('Langford Town',), ('National Military School', 'Rashtriya Military School Metro Station'),

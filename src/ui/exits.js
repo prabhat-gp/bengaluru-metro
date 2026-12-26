@@ -1,3 +1,4 @@
+import { CITY } from '../core/city.js';
 import { planner, stations, scene, state } from '../state.js';
 import { t, signText, placeName } from '../i18n/index.js';
 import { esc } from './base.js';
@@ -5,7 +6,7 @@ import { icons } from './icons.js';
 import { commaList, exitBadge } from './format.js';
 
 const FIRST_TRAINS = 4 * 3600,
-  LATE_EVENING = 22 * 3600; // from then on BMRCL keeps only one gate open at some stations
+  LATE_EVENING = 22 * 3600; // from then on some stations keep only one gate open
 
 const sideName = (direction) =>
   ({
@@ -122,7 +123,8 @@ export function exitList(station) {
   return `<div class="exit-list">${rows.map((row) => row.html || exitsRow(row)).join('')}</div>`;
 }
 
-const latLon = ({ x, z }) => encodeURIComponent(`${(12.9757 - z / 110640).toFixed(5)},${(77.5929 + x / 108480).toFixed(5)}`);
+const latLon = ({ x, z }) =>
+  encodeURIComponent(`${(CITY.lat - z / CITY.metresPerLat).toFixed(5)},${(CITY.lon + x / CITY.metresPerLon).toFixed(5)}`);
 export const googleMapsLink = (from, to, mode) => {
   const url = `https://www.google.com/maps/dir/?api=1&origin=${latLon(from)}&destination=${latLon(to)}&travelmode=${mode}`;
   return `<a class="maps-link" target="_blank" rel="noopener" href="${url}">${icons.web}${t('Open in Google Maps')}</a>`;

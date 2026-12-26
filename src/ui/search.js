@@ -1,3 +1,4 @@
+import { CITY } from '../core/city.js';
 import { planner, state } from '../state.js';
 import { t, stationName, placeName, lang } from '../i18n/index.js';
 import { $, esc, isPhone } from './base.js';
@@ -7,7 +8,7 @@ import { stationEnd, placeEnd, endName, findTrip } from './trip.js';
 import { showView, showMessage, showToast } from './view.js';
 import { canLocate, locate } from './locate.js';
 
-const POPULAR = ['KGWA', 'MAGR', 'WHTM', 'ETCT', 'IDN', 'BSNK'],
+const POPULAR = CITY.metro.popular,
   WALKABLE = 35; // minutes: beyond that the distance says more
 
 const placeTypes = () => ({

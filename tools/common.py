@@ -2,9 +2,7 @@
 
 import json
 import math
-import re
 import sys
-import time
 from pathlib import Path
 
 DATA = Path(__file__).parent / 'data'  # collected or checked by hand
@@ -28,12 +26,6 @@ def to_metres(lat, lon):
 
 def distance(a, b):
     return math.hypot(a[0] - b[0], a[1] - b[1])
-
-
-def points_between(a, b, spacing):
-    """Points on the way from a to b, both included."""
-    count = max(1, int(distance(a, b) / spacing))
-    return [(a[0] + (b[0] - a[0]) * i / count, a[1] + (b[1] - a[1]) * i / count) for i in range(count + 1)]
 
 
 def simplify(path, tolerance):
@@ -60,11 +52,6 @@ def flat(points):
     return [round(value) for point in points for value in point]
 
 
-def only_letters(name):
-    """To compare names: M.G. Road and MG ROAD are the same."""
-    return re.sub('[^a-z0-9]', '', name.lower())
-
-
 def read_json(path):
     return json.loads(Path(path).read_text(encoding='utf-8'))
 
@@ -78,16 +65,6 @@ def folders(how_to_run, count):
     if len(sys.argv) != count + 1:
         sys.exit(how_to_run)
     return [Path(argument) for argument in sys.argv[1:]]
-
-
-def make_log():
-    """A print that says how many seconds have passed."""
-    start = time.time()
-
-    def log(*words):
-        print(f'{time.time() - start:5.1f}s', *words, flush=True)
-
-    return log
 
 
 class PathWriter(bytearray):

@@ -1,4 +1,6 @@
-export const dataUrl = (name) => `${import.meta.env.BASE_URL}data/${name}?v=${import.meta.env.VITE_DATA}`;
+import { CITY } from './city.js';
+
+export const dataUrl = (name) => `${import.meta.env.BASE_URL}data/${CITY.id}/${name}?v=${import.meta.env.VITE_DATA}`;
 
 const get = async (name, type, priority = 'auto') => {
   const response = await fetch(dataUrl(name), { priority });
@@ -12,11 +14,13 @@ export async function loadFirst() {
 }
 
 export async function loadScene() {
-  const [base, map, roads, far, train] = await Promise.all([
+  const [base, street, airport, map, roads, far, paths, train] = await Promise.all([
     get('base.json', 'json', 'low'),
-    ...['map', 'roads', 'far', 'train'].map((name) => get(`${name}.bin`, 'binary', 'low')),
+    get('street.json', 'json', 'low'),
+    CITY.hasAirport ? get('airport.json', 'json', 'low') : null,
+    ...['map', 'roads', 'far', 'paths', 'train'].map((name) => get(`${name}.bin`, 'binary', 'low')),
   ]);
-  return { base, map, roads, far, train };
+  return { base, street, airport, map, roads, far, paths, train };
 }
 
 export const loadNames = () => get('names.json', 'json');

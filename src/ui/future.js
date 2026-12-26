@@ -1,3 +1,4 @@
+import { CITY } from '../core/city.js';
 import { network, state } from '../state.js';
 import { t, tn, futureStationName, locale } from '../i18n/index.js';
 import { esc } from './base.js';
@@ -5,38 +6,8 @@ import { icons } from './icons.js';
 import { badge, lineName, lineColour } from './format.js';
 import { pageHead } from './stations.js';
 
-const YEARS = [0, 2027, 2028, 2039],
+const { years: YEARS, news: NEWS, sources: SOURCES } = CITY.metro.future ?? { years: [0], news: {}, sources: {} },
   BUILDING = 3; // the stage from which an opening date is more than a target
-
-// as reported on 23 December 2026
-const news = () => ({
-  pink: t(
-    'All of it runs underground. Trains have been tested there since 5 December 2026. In October the stations were 90% finished.',
-  ),
-  blueA: t('Test trains have been running from KR Pura since 24 November 2026.'),
-  blueB: t('Airport to Hebbala is planned for the end of 2027, and Hebbala to KR Pura for early 2028.'),
-  phase3: t(
-    'The central government approved it in August 2024. Buildings in the way are being cleared. Work on the line itself has not started.',
-  ),
-  red: t('The state approved it in December 2024. The central government has not decided yet.'),
-});
-const BMRCL = ['BMRCL, 22 Oct 2026', 'https://nammaward.in/wardpulse/metro-review-seeks-faster-work-and-restored-road-space'];
-const SOURCES = {
-  pink: [BMRCL, ['bengalurumetro.in', 'https://bengalurumetro.in/bangalore-metro-pink-line.html']],
-  blueA: [BMRCL, ['bengalurumetro.in', 'https://bengalurumetro.in/bangalore-metro-blue-line.html']],
-  blueB: [BMRCL],
-  phase3: [
-    [
-      'Deccan Herald',
-      'https://www.deccanherald.com/india/karnataka/bengaluru/japan-to-lend-rs-6100-crore-for-namma-metros-phase-3-project-deadline-pushed-to-april-2032-3943140',
-    ],
-    ['mypropertypoint.com', 'https://mypropertypoint.com/blog/namma-metro-phase-3-stations-list-orange-line-2026'],
-  ],
-  red: [
-    ['trak.in', 'https://trak.in/stories/namma-metros-hebbal-sarjapur-corridor-delayed-to-april-2033/'],
-    ['News First', 'https://newsfirstprime.com/bengaluru/no-timeline-yet-for-namma-metro-red-line-approval-says-centre-12208029'],
-  ],
-};
 
 const yearName = (year) => (year == 0 ? t('Today') : year > 2029 ? t('2030s') : String(year));
 const openingText = ({ open: [year, part] }) => {
@@ -62,13 +33,11 @@ export const futureListHtml = () => {
   const year = state.futureYear,
     years = YEARS.map((y) => `<button data-year="${y}" aria-pressed="${y == year}">${yearName(y)}</button>`),
     openLines = Object.entries(network.lines),
-    openCount = openLines.reduce((sum, [, line]) => sum + line.st.length, 0) - 3; // three stations are on two lines
+    openCount = network.st.length;
   const rows = year
       ? network.fut.map((line, index) => (line.year <= year ? futureLineRow(line, index) : ''))
       : openLines.map(openLineRow),
-    note = year
-      ? t('These are official targets. Dates have slipped before.')
-      : t('{n} stations are open. Three of them join two lines.', { n: openCount });
+    note = year ? t('These are official targets. Dates have slipped before.') : t(CITY.metro.openNote, { n: openCount });
   return (
     `<h2>${t('Future lines')}</h2><div class="choice" data-peek role="group" aria-label="${t('Year')}">${years.join('')}</div>` +
     `<div class="list">${rows.join('')}</div><p class="quiet">${note}</p>`
@@ -112,7 +81,7 @@ export const futureLineHtml = () => {
     `<div class="opening" data-peek>${badge(line.k, 'large')}<p><small>${opening}</small><b>${openingText(line)}</b></p></div>` +
     stagesHtml(line) +
     progressHtml(line) +
-    `<p>${news()[line.news]}</p><h3>${stationCount(line.n)}, ${lengthText(line)}</h3>` +
+    `<p>${t(NEWS[line.news])}</p><h3>${stationCount(line.n)}, ${lengthText(line)}</h3>` +
     `<div class="line-stations" style="--colour:${lineColour(line.k)}"><ol class="planned">${stops.join('')}</ol></div>` +
     `<p class="quiet">${t('Sources')}: ${sources.join(', ')}</p>`
   );

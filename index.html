@@ -85,6 +85,16 @@
     <div id="top-bar">
       <button id="back-to-now" class="card pill" data-label="Back to now" hidden><span data-text="Now">Now</span></button>
       <button
+        id="camera-button"
+        class="card pill"
+        aria-expanded="false"
+        aria-controls="camera-popup"
+        data-label="See the city"
+        aria-label="See the city"
+      >
+        <span data-text="Explore">Explore</span>
+      </button>
+      <button
         id="time-button"
         class="card pill"
         aria-expanded="false"
@@ -97,6 +107,7 @@
         <b>A</b>
       </button>
     </div>
+    <div id="camera-popup" class="card" hidden></div>
     <div id="time-popup" class="card" hidden></div>
     <div id="language-popup" class="card" hidden></div>
 
@@ -114,12 +125,18 @@
       </svg>
     </button>
     <div id="loading" class="card" role="status"><span data-text="Loading the 3D city…">Loading the 3D city…</span></div>
+    <div id="camera-bar" class="card" role="status" hidden></div>
+    <div id="stick" data-label="Stick to move, drag to look" hidden><i></i></div>
+    <div id="lift" hidden>
+      <button class="card" data-lift="1" data-label="Up"></button>
+      <button class="card" data-lift="-1" data-label="Down"></button>
+    </div>
     <div id="toast" class="card" role="status"></div>
     <div id="credits">
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
       <button data-action="about" data-label="About this app">i</button>
     </div>
     <dialog id="about" data-label="About this app" aria-label="About this app"><div class="dialog-body"></div></dialog>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/start.js"></script>
   </body>
 </html>

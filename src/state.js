@@ -34,6 +34,7 @@ export const state = {
   result: null, // the ways the planner found
   direct: null, // instead of a result: the whole trip on foot, or by road when noMetro
   noMetro: false,
+  isApart: false, // no way by train at all: the lines do not meet
   reason: '',
   wayIndex: 0,
   tripIndex: 0,

@@ -11,10 +11,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test",
+    "test": "node --import ./tests/setup.js --test",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "check": "prettier --check . && eslint . && node --test && vite build"
+    "check": "prettier --check . && eslint . && npm test && vite build"
   },
   "dependencies": {
     "@fontsource-variable/anek-devanagari": "^5.3.1",

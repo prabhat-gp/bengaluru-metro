@@ -37,6 +37,7 @@ import {
 import { lookAtCity, lookFutureLine, lookLine, lookTrip, markTripTrains, refit } from './ui/look.js';
 import { getLevel, layout, makeSheet, raise, setLevel } from './ui/sheet.js';
 import { whereAmI } from './ui/locate.js';
+import { makeCameraControls, pickCamera, showCameraPopup, switchMetro, startTour } from './ui/camera.js';
 import { changeLanguage, showLanguages } from './ui/language.js';
 import { tick } from './ui/live.js';
 import { drawFlatMap, drawFlatRoute } from './ui/flat-map.js';
@@ -97,6 +98,7 @@ const ACTIONS = {
   endRide: () => endRide(),
 
   about: showAbout,
+  metro: switchMetro,
   closeAbout: () => $('about').close(),
 };
 
@@ -149,9 +151,12 @@ const BUTTONS = {
     if (state.view == 'train') showView('train');
   },
   light: pickLight,
+  camera: pickCamera,
+  sight: (index) => startTour(+index),
 };
 const onClick = ({ target }) => {
   if (!target.closest('#time-popup,#time-button')) showTimePopup(false);
+  if (!target.closest('#camera-popup,#camera-button')) showCameraPopup(false);
   if (!target.closest('#language-popup,#language-button')) showLanguages(false);
   const stationOnMap = target.closest('#flat-map [data-station]'),
     exit = target.closest('[data-exit]'),
@@ -283,6 +288,7 @@ export function startApp() {
   document.addEventListener('pointerdown', stopTyping);
   document.addEventListener('keydown', onEscape);
   makeSearch();
+  makeCameraControls();
   makeSheet();
   listenToFields();
   listenToMapButtons();

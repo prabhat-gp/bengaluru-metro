@@ -59,6 +59,7 @@ body:not(.city-ready) #view,
   font:
     600 13px 'Anek Latin Variable',
     'Anek Kannada Variable',
+    'Anek Telugu Variable',
     'Anek Devanagari Variable',
     sans-serif;
   fill: #1c2126;
@@ -90,6 +91,7 @@ body:not(.city-ready) #view,
   font:
     600 13px/17px 'Anek Latin Variable',
     'Anek Kannada Variable',
+    'Anek Telugu Variable',
     'Anek Devanagari Variable',
     sans-serif;
   color: var(--label);
@@ -532,4 +534,7 @@ input[type='range'] {
   #compass {
     bottom: 236px;
   }
+}
+#labels.no-metro .map-label:is(.station, .big) {
+  display: none !important;
 }

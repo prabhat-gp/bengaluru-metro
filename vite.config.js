@@ -30,7 +30,7 @@ const offline = () => ({
     const files = [
       './', // not index.html: some hosts redirect that, and a redirected page can't be kept
       ...Object.keys(bundle).filter(isNeeded),
-      ...dataFiles.filter((name) => !name.startsWith('city/')).map((name) => `data/${name}?v=${dataVersion}`),
+      ...dataFiles.filter((name) => !name.startsWith('bangalore/city/')).map((name) => `data/${name}?v=${dataVersion}`),
     ];
     const worker = readFileSync('src/sw.js', 'utf8'),
       page = bundle['index.html']?.source ?? readFileSync('index.html');
@@ -45,16 +45,29 @@ const offline = () => ({
   },
 });
 
-/** The first data starts to load together with the script. The addresses are those of core/data.js */
+/**
+ * What the start needs is asked for by the page itself, and not only once the script runs: the timetable, then the 3D view and its data. The
+ * addresses are those of core/data.js
+ */
+const FIRST = ['net.json', 'buses.json'],
+  NEXT = ['base.json', 'street.json', 'airport.json', 'map.bin', 'roads.bin', 'far.bin', 'paths.bin', 'train.bin'];
 const early = () => ({
   name: 'early',
   apply: 'build',
-  transformIndexHtml: () =>
-    ['net.json', 'buses.json'].map((name) => ({
-      tag: 'link',
-      attrs: { rel: 'preload', as: 'fetch', href: `./data/${name}?v=${dataVersion}`, crossorigin: true },
-      injectTo: 'head',
-    })),
+  transformIndexHtml: {
+    order: 'post',
+    handler(_, { bundle }) {
+      const link = (attrs) => ({ tag: 'link', attrs: { ...attrs, crossorigin: true }, injectTo: 'head' }),
+        data = (name) => ({ rel: 'preload', as: 'fetch', href: `./data/bangalore/${name}?v=${dataVersion}` }),
+        script = (part) => `./${Object.values(bundle).find(({ name, type }) => type == 'chunk' && name == part).fileName}`;
+      return [
+        link({ rel: 'modulepreload', href: script('main') }),
+        ...FIRST.map((name) => link(data(name))),
+        link({ rel: 'modulepreload', href: script('world'), fetchpriority: 'low' }),
+        ...NEXT.map((name) => link({ ...data(name), fetchpriority: 'low' })),
+      ];
+    },
+  },
 });
 
 export default defineConfig({
