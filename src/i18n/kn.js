@@ -693,7 +693,6 @@ export default {
     CMTI: 'ಸಿ.ಎಂ.ಟಿ.ಐ.',
     'Mysore Sandal Soap Factory': 'ಮೈಸೂರು ಸ್ಯಾಂಡಲ್ ಸೋಪ್ ಫ್ಯಾಕ್ಟರಿ',
     'KG Ground': 'ಕೆ.ಜಿ. ಮೈದಾನ',
-    'BWSSB Water Tank': 'ಜಲಮಂಡಳಿ ನೀರಿನ ಟ್ಯಾಂಕ್',
     'Ananya Hospital': 'ಅನನ್ಯ ಆಸ್ಪತ್ರೆ',
     'Gayathri Nagar': 'ಗಾಯತ್ರಿ ನಗರ',
     'Mantri Square Mall': 'ಮಂತ್ರಿ ಸ್ಕ್ವೇರ್ ಮಾಲ್',
