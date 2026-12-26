@@ -1,3 +1,4 @@
+import { CITY } from '../core/city.js';
 import { network, planner, stations, scene, state } from '../state.js';
 import { $, esc, isPhone, safeInset } from './base.js';
 import { t, stationName } from '../i18n/index.js';
@@ -6,9 +7,7 @@ import { panelBox } from './sheet.js';
 import { mapRoom } from './look.js';
 
 const INK = '#15181d',
-  MIDDLE = { x: 70, z: 2676 }, // of the district
-  NAMED = ['KGWA', 'WHTM', 'CLGA', 'BIET', 'GTGR', 'BMSD', 'RVR'],
-  NAMED_WHEN_LARGE = ['KGWA', 'WHTM', 'CLGA', 'BIET', 'APTS', 'BMSD', 'GTGR', 'MAGR', 'ETCT', 'YPM', 'RVR'];
+  { middle: MIDDLE, named: NAMED, namedWhenLarge: NAMED_WHEN_LARGE } = CITY.metro;
 
 /** scale: metres a pixel. networkOnly: the lines fill the map, otherwise the whole district. box: middle x, z, width, height */
 export const flatMap = { scale: 1, networkOnly: false, box: [0, 0, 1, 1] };

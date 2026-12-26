@@ -1,16 +1,16 @@
 import { scene, state } from '../state.js';
+import { toMetres } from '../core/city.js';
 import { t } from '../i18n/index.js';
 import { $, isPhone, reducedMotion } from './base.js';
 import { showMessage, showToast } from './view.js';
 
-const MAX_DISTANCE = 45000, // metres from the middle of Bengaluru
+const MAX_DISTANCE = 45000, // metres from the middle of the city
   TOO_ROUGH = 3000, // metres: with less accuracy the nearest station would be a guess
   ANSWER_TIME = 60000; // some browsers count the time their question is open
 let watchId = null;
 
 const keepPosition = ({ coords }) => {
-  const x = (coords.longitude - 77.5929) * 108480,
-    z = (12.9757 - coords.latitude) * 110640;
+  const { x, z } = toMetres(coords.latitude, coords.longitude);
   if (Math.hypot(x, z) > MAX_DISTANCE) return null;
   return (state.position = { x, z, r: Math.min(1500, coords.accuracy || 30) });
 };

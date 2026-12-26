@@ -46,7 +46,7 @@ const fileFor = async (request, cacheName, event) => {
 };
 const cacheFor = ({ origin, pathname, search }) => {
   if (origin != self.location.origin) return null;
-  if (pathname.includes('/data/city/')) return CITY;
+  if (/\/data\/[^/]+\/city\//.test(pathname)) return CITY;
   return search.startsWith('?v=') || pathname.includes('/assets/') ? APP : null;
 };
 

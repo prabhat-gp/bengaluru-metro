@@ -64,6 +64,7 @@ export const findTrip = (keepView, keepTrain) => {
   if (!keepView) state.exitKey = null;
   state.openStep = null;
   state.noMetro = Boolean(found?.noMetro);
+  state.isApart = Boolean(found?.isApart);
   state.direct = found?.onFoot || found?.noMetro || null;
   state.result = state.direct ? null : found;
   state.reason = found ? '' : isSamePlace ? 'same' : 'none';

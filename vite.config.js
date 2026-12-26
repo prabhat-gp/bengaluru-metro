@@ -30,7 +30,7 @@ const offline = () => ({
     const files = [
       './', // not index.html: some hosts redirect that, and a redirected page can't be kept
       ...Object.keys(bundle).filter(isNeeded),
-      ...dataFiles.filter((name) => !name.startsWith('city/')).map((name) => `data/${name}?v=${dataVersion}`),
+      ...dataFiles.filter((name) => !name.startsWith('bangalore/city/')).map((name) => `data/${name}?v=${dataVersion}`),
     ];
     const worker = readFileSync('src/sw.js', 'utf8'),
       page = bundle['index.html']?.source ?? readFileSync('index.html');
@@ -50,7 +50,7 @@ const early = () => ({
   name: 'early',
   apply: 'build',
   transformIndexHtml: () =>
-    ['net.json', 'buses.json'].map((name) => ({
+    ['bangalore/net.json', 'bangalore/buses.json'].map((name) => ({
       tag: 'link',
       attrs: { rel: 'preload', as: 'fetch', href: `./data/${name}?v=${dataVersion}`, crossorigin: true },
       injectTo: 'head',

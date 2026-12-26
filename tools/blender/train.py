@@ -1,5 +1,5 @@
 """
-Builds the cars of the trains and writes public/data/train.bin. Run it with Blender 4.5:
+Builds the cars of the trains and writes public/data/bangalore/train.bin. Run it with Blender 4.5:
   Blender --background --factory-startup --python tools/blender/train.py [-- picture.png]
 
 Metres, as in the app: x along the car, y up, z to the side. Blender has z up, so it only sees the parts turned.
@@ -305,7 +305,7 @@ def write(cars, path):
 KINDS = ('middle', 'round', 'slanted')
 cars = [(name, *finish(make_car(name), name)) for name in KINDS]
 cars += [(f'{name} far', *finish(make_far_car(name), f'{name} far')) for name in KINDS]
-write([(name, vertices, indices) for name, vertices, indices, _ in cars], os.path.join(ROOT, 'public/data/train.bin'))
+write([(name, vertices, indices) for name, vertices, indices, _ in cars], os.path.join(ROOT, 'public/data/bangalore/train.bin'))
 
 if '--' in sys.argv:  # a picture of the shapes, to look at them
     scene = bpy.context.scene

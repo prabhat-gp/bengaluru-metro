@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DAY, makeEnds, makeRandom, planner, rounds, serviceDays } from './helpers.js';
+import { DAY, makeEnds, makeRandom, planner, onlyBangalore, rounds, serviceDays } from './helpers.js';
 
 const { stations, clock, trip, tripBy, metroTrips, connectionsOf, timed, insideMinutes, leadSeconds } = planner,
   days = Object.values(serviceDays),
@@ -55,10 +55,14 @@ test('the first way is the best one of all', () => {
     problems = [];
   for (let n = 0; n < 120 * rounds; n++) {
     const [from, to] = randomEnds(ends),
-      day = days[random(4)],
+      day = days[random(days.length)],
       t = n % 8 ? 17000 + random(68000) : random(DAY),
       result = trip(from, to, day, t),
       say = (problem) => problems.push(`${describeTrip(from, to, day, t)}: ${problem}`);
+    if (result?.isApart) {
+      if (tryEverything(from, to, day, t).cost < Infinity) say('there is a way by train');
+      continue;
+    }
     if (result?.noMetro) {
       if (gapKm(from) + gapKm(to) <= 0.85 * apartKm(from, to)) say('no metro, but there is');
       continue;
@@ -78,7 +82,7 @@ test('the first way is the best one of all', () => {
   assert.deepEqual(problems, []);
 });
 
-test('smart cards get 5% off at peak hours and 10% at others', () => {
+test('smart cards get 5% off at peak hours and 10% at others', onlyBangalore, () => {
   const discount = (service, hour) => {
     const [{ fare, cardFare }] = metroTrips(0, 40, serviceDays[service], hour * 3600, 1);
     return Math.round(100 - (100 * cardFare) / fare);
@@ -94,7 +98,7 @@ test('no silly answers at any hour', () => {
     problems = [];
   for (let n = 0; n < 6000 * rounds; n++) {
     const [from, to] = randomEnds(ends),
-      day = days[random(4)],
+      day = days[random(days.length)],
       t = random(3) ? 300 * random(288) : 79200 + 60 * random(120),
       result = trip(from, to, day, t),
       say = (problem) => problems.push(`${describeTrip(from, to, day, t)}: ${problem}`);
@@ -127,7 +131,7 @@ test('trips to be there by a time arrive in time and leave as late as possible',
     leaving = (way, ride) => ride.day * DAY + ride.dep - leadSeconds(way.access);
   for (let n = 0; n < 250 * rounds; n++) {
     const [from, to] = randomEnds(ends),
-      day = days[random(4)],
+      day = days[random(days.length)],
       t = 300 * random(288),
       latest = day * DAY + t,
       result = tripBy(from, to, day, t),

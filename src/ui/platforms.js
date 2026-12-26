@@ -1,8 +1,9 @@
+import { CITY } from '../core/city.js';
 import { t } from '../i18n/index.js';
 import { esc } from './base.js';
 import { lineColour, lineName, duration, LINE_LETTER, inkOn } from './format.js';
 
-const TRACK_LINES = { P: 'PURPLE', G: 'GREEN', Y: 'YELLOW', K: 'PINK' };
+const TRACK_LINES = CITY.metro.trackLetters;
 const WIDTH = 236,
   ROW_HEIGHT = 32,
   TOP = 18,

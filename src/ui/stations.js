@@ -28,8 +28,9 @@ const lineHtml = ([id, line]) => {
   );
 };
 const nextLineHtml = () => {
-  const index = network.fut.findIndex((line) => line.k == 'BLUE'),
-    text = t('Not open yet, first part planned for {year}', { year: network.fut[index].year });
+  const index = network.fut.findIndex((line) => line.k == 'BLUE');
+  if (index < 0) return '';
+  const text = t('Not open yet, first part planned for {year}', { year: network.fut[index].year });
   return (
     `<div class="line-stations"><button class="line-head planned" data-future="${index}">${badge('BLUE', 'large')}` +
     `<span><b>${lineName('BLUE')}</b><small>${text}</small></span>${icons.chev}</button></div>`

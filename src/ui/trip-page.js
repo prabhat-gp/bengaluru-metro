@@ -177,7 +177,7 @@ const noMetroHtml = (direct) => {
   });
   const title = `<h2>${t('No metro for this trip yet')}</h2>`;
   return (
-    `<div>${title}${quiet(t('Going to a station and back would be as far as going straight there.'))}</div>` +
+    `<div>${title}${quiet(state.isApart ? t('The metro lines at both ends do not meet yet.') : t('Going to a station and back would be as far as going straight there.'))}</div>` +
     autoRow(direct, t('Auto all the way')) +
     mapsLink('driving') +
     `<div class="list">${rows.join('')}</div>` +

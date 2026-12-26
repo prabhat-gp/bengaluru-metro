@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
 import { addNames, addStations, placeName, setLang, stationName } from '../src/i18n/index.js';
-import { planner, readJson } from './helpers.js';
+import { city, onlyBangalore, planner, readJson } from './helpers.js';
 
 const { stations, search } = planner,
   names = readJson('names.json');
@@ -48,14 +48,14 @@ addStations(stations);
 addNames(names);
 planner.addNames(names);
 
-for (const [lang, queries] of Object.entries(QUERIES))
+for (const [lang, queries] of Object.entries(QUERIES).filter(([lang]) => city == 'bangalore' || lang == 'en'))
   describe(`search in ${lang}`, () => {
     before(async () => {
       await setLang(lang);
       planner.setWords(lang == 'en' ? null : { station: stationName, place: placeName });
     });
 
-    test('what people type finds the right thing first', () => {
+    test('what people type finds the right thing first', onlyBangalore, () => {
       const found = Object.fromEntries(Object.keys(queries).map((query) => [query, search(query)[0]?.name]));
       assert.deepEqual(found, queries);
     });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { net, planner } from './helpers.js';
+import { city, net, onlyBangalore, planner } from './helpers.js';
 
 const { stations } = planner,
   WITHOUT_EXITS = ['SGRC', 'NSPL', 'IIMB', 'HIMU']; // nobody has mapped the exits of these yet
@@ -27,7 +27,7 @@ const groups = stations.flatMap((station) =>
 const ends = groups.flatMap(({ station, name, ends }) => ends.map((end) => ({ station, name, end })));
 const namesOf = (list) => list.map(({ name }) => name);
 
-test('every station has exits', () => {
+test('every station has exits', onlyBangalore, () => {
   const missing = stations.filter(({ i }) => !planner.exitsOf(i).length).map(({ id }) => id);
   assert.deepEqual(missing.sort(), WITHOUT_EXITS.sort());
 });
@@ -46,12 +46,13 @@ test('an exit reaches the street once, or at both ends of a foot bridge', () => 
 });
 
 test('exits are near their station and not under the tracks', () => {
-  assert.deepEqual(namesOf(ends.filter(({ station, end }) => distance(end, station) > 260)), []);
+  assert.deepEqual(namesOf(ends.filter(({ station, end }) => distance(end, station) > (city == 'bangalore' ? 260 : 700))), []);
+  if (city != 'bangalore') return; // elsewhere some doors do stand under the tracks
   const onStreet = ends.filter(({ station, end }) => !station.underground && !end.bridge?.path.length);
   assert.deepEqual(namesOf(onStreet.filter(({ station, end }) => distanceToTracks(station, end) < 10.5)), []);
 });
 
-test('foot bridges lead from the station to the exit', () => {
+test('foot bridges lead from the station to the exit', onlyBangalore, () => {
   const bridges = ends.filter(({ end }) => end.bridge?.path.length);
   assert.ok(bridges.length);
   assert.deepEqual(namesOf(bridges.filter(({ station, end }) => distance(toPoint(end.bridge.path[0]), station) > 95)), []);
@@ -77,6 +78,6 @@ test('walks go from the exit they name to the place', () => {
       if (distance(street.at(-1), place) > 160) wrong.push(`${name}: the walk from ${station.name} ends elsewhere`);
     }
   });
-  assert.ok(count > 1000);
+  if (city == 'bangalore') assert.ok(count > 1000); // the streets of the others are not known to the planner
   assert.deepEqual(wrong, []);
 });

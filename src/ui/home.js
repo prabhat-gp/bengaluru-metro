@@ -1,3 +1,4 @@
+import { CITY } from '../core/city.js';
 import { planner, state } from '../state.js';
 import { t, stationName } from '../i18n/index.js';
 import { esc, isSmall } from './base.js';
@@ -6,7 +7,7 @@ import { clock } from './format.js';
 import { cityTime, setWhen, whenText } from './when.js';
 import { findTrip, placeEnd } from './trip.js';
 
-const QUICK_PICKS = ['KGWA', 'WHTM', 'ETCT'],
+const { quickPicks: QUICK_PICKS, sample: SAMPLE } = CITY.metro,
   RUSH_HOUR = 17.5 * 3600,
   LATE = 20 * 3600;
 
@@ -50,7 +51,7 @@ export const homeHtml = () => {
     notesHtml() +
     (noTrainsNow() ? '' : `<div class="chips">${quickPicks()}</div>`) +
     `<button class="tile" data-action="sample"><span class="letter-box">${icons.play}</span><span><b>${t('See a sample trip')}</b>` +
-    `<small>${t('ISKCON Temple to Church Street, door to door')}</small></span>${icons.chev}</button>` +
+    `<small>${t(SAMPLE.text)}</small></span>${icons.chev}</button>` +
     aboutLink()
   );
 };
@@ -58,8 +59,8 @@ export const homeHtml = () => {
 export const sampleTrip = () => {
   const placeCalled = (name) => placeEnd(planner.search(name, 5).find((entry) => entry.kind == 'place'));
   if (noTrainsNow()) showRushHour();
-  state.from = placeCalled('ISKCON Temple');
-  state.to = placeCalled('Church Street');
+  state.from = placeCalled(SAMPLE.from);
+  state.to = placeCalled(SAMPLE.to);
   state.locatingField = null;
   findTrip();
 };

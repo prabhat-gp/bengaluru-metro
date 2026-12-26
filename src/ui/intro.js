@@ -1,6 +1,4 @@
-import day from '../pictures/city-day.webp';
-import dusk from '../pictures/city-dusk.webp';
-import night from '../pictures/city-night.webp';
+import { CITY } from '../core/city.js';
 import { lang, t } from '../i18n/index.js';
 import { network, scene, state } from '../state.js';
 import { esc, pause, reducedMotion } from './base.js';
@@ -16,7 +14,8 @@ const IN_THE_CITY = 1700, // milliseconds from the first look at the city until 
   ARRIVAL = 1050,
   FADE = 450,
   SKIP = ['pointerdown', 'keydown', 'wheel'],
-  FONTS = { en: 'Latin', kn: 'Kannada', hi: 'Devanagari' };
+  FONTS = { en: 'Latin', hi: 'Devanagari' },
+  LOCAL = CITY.script.family;
 // all in shares of the size of the large letters
 const SMALL = 0.42,
   SMALL_AT = 0.34,
@@ -32,23 +31,24 @@ export const isIntroOn = () => Boolean(intro);
 export const endIntro = () => intro?.end();
 
 // the city from above, as this app draws it: to look at until the city itself is there
-const PICTURES = { day, dusk, night },
+const PICTURES = CITY.opening,
   INDIA = 5.5; // hours ahead of universal time
 const skyNow = () => {
   const hour = (Date.now() / 36e5 + INDIA) % 24;
   if (hour > 6.7 && hour < 17.6) return 'day';
   return hour > 6 && hour < 18.5 ? 'dusk' : 'night';
 };
+const isLocal = () => lang != 'en' && lang != 'hi';
 const titleWords = () => {
-  const name = t('Bengaluru metro in 3D');
-  return lang == 'kn' ? { small: t('Every line. Every train.'), large: name } : { small: 'ಬೆಂಗಳೂರು ಮೆಟ್ರೊ', large: name };
+  const large = t(CITY.title);
+  return { small: isLocal() ? t('Every line. Every train.') : CITY.titleInScript, large };
 };
 /** The title as a picture, as wide as the element it is for */
 const drawTitle = ({ small, large }, width, hasStripe) => {
   const canvas = document.createElement('canvas'),
     pen = canvas.getContext('2d'),
     fontOf = (family, size) => `700 ${size}px "Anek ${family} Variable", system-ui, sans-serif`,
-    fonts = [fontOf.bind(null, lang == 'kn' ? FONTS.kn : 'Kannada'), fontOf.bind(null, FONTS[lang])];
+    fonts = [fontOf.bind(null, LOCAL), fontOf.bind(null, FONTS[lang] ?? LOCAL)];
   pen.font = fonts[1](100);
   const size = (width / (pen.measureText(large).width / 100 + MARGIN * 2)) | 0;
   canvas.width = width;
@@ -72,8 +72,8 @@ const drawTitle = ({ small, large }, width, hasStripe) => {
 };
 const loadFonts = ({ small, large }) =>
   Promise.all([
-    document.fonts?.load('700 40px "Anek Kannada Variable"', small),
-    document.fonts?.load(`700 40px "Anek ${FONTS[lang]} Variable"`, large),
+    document.fonts?.load(`700 40px "Anek ${LOCAL} Variable"`, small),
+    document.fonts?.load(`700 40px "Anek ${FONTS[lang] ?? LOCAL} Variable"`, large),
   ]).catch(() => {});
 
 const isWanted = !reducedMotion && !location.hash,
@@ -81,7 +81,7 @@ const isWanted = !reducedMotion && !location.hash,
   view = new Image();
 view.alt = '';
 view.fetchPriority = 'high';
-if (isWanted) view.src = PICTURES[sky]; // at once, before the rest is there
+if (isWanted && PICTURES) view.src = PICTURES[sky]; // at once, before the rest is there
 
 /**
  * The start of every visit: the title over a view of the city while the 3D city loads. Then that takes over: the title stands behind the
